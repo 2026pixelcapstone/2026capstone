@@ -1,6 +1,7 @@
 import { AnimationTag, FrameData} from "../../type/editor";
 import { Dispatch, DragEvent, SetStateAction, useRef, useState} from "react";
 import { FrameDetailView } from "./FrameDetailView";
+import { sortFrameGroups } from "../../utils/editor/sortFrameGroups";
 
 interface FrameProps{
     showFramePanel: boolean;
@@ -43,6 +44,20 @@ export function EditorFrameBar({
     const [modalPos, setModalPos] = useState({ top: 0, left: 0 });
     const [detailFrameId, setDetailFrameId] = useState<string | null>(null);
     const frameListRef = useRef<HTMLDivElement>(null);
+    const [groupByTag, setGroupByTag] = useState(false);
+    const [pinnedTagIds, setPinnedTagIds] = useState<string[]>([]);
+    const activeTag = animationTags?.find(tag => tag.id === frames.find(frame => frame.id === activeFrameId)?.tagId);
+    const isActiveTagPinned = !!activeTag && pinnedTagIds.includes(activeTag.id);
+    // 
+    const displayedFrames = sortFrameGroups(frames, (animationTags ?? []).map(tag => tag.id), pinnedTagIds, groupByTag);
+
+    const toggleActiveTagPin = () => {
+        if (!activeTag) return;
+        setPinnedTagIds(ids => isActiveTagPinned
+            ? ids.filter(id => id !== activeTag.id)
+            : [...ids.filter(id => animationTags?.some(tag => tag.id === id)), activeTag.id]);
+        setDetailFrameId(null);
+    };
 
     const handleOpenModal = (e: React.MouseEvent<HTMLButtonElement>, frameId: string) => {
         // 버튼의 화면상 크기와 위치 정보 가져오기
@@ -69,15 +84,19 @@ export function EditorFrameBar({
                 transition: 'width 200ms cubic-bezier(0.22, 1, 0.36, 1)'
             }}>
             {/* 토글 버튼 */}
-            <button onClick={() => {
-                setDetailFrameId(null);
-                setShowFramePanel(v => !v);
-            }}
+            <button 
+                onClick={() => {
+                    setDetailFrameId(null);
+                    setShowFramePanel(v => !v);
+                }}
                 aria-expanded={showFramePanel}
-                className="w-9 h-9 flex items-center justify-center flex-shrink-0 transition-colors hover:bg-surface-container"
+                className="w-full h-9 flex items-center min-w-0 overflow-hidden flex-shrink-0 transition-colors hover:bg-surface-container"
                 style={{ color: showFramePanel ? 'var(--color-primary)' : 'var(--color-on-surface-variant)' }}
-                title="Animation">
-                <span className="material-symbols-outlined text-xl">animation</span>
+                title="프레임 패널 접기 / 펼치기">
+                <span className="material-symbols-outlined text-xl w-9 flex-shrink-0">animation</span>
+                {showFramePanel && 
+                    <span className="min-w-0 truncate pr-2 text-xs font-bold" title={`프레임 ${frames.length}개`}>프레임 {frames.length}개</span>
+                }
             </button>
 
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden"
@@ -86,15 +105,38 @@ export function EditorFrameBar({
                 style={{
                     visibility: showFramePanel ? 'visible' : 'hidden',
                 }}>
-                <div className="flex flex-col flex-1 min-h-0 flex-shrink-0" style={{ width: 159 }}>
-                <div className='px-3 py-2 text-xs font-bold uppercase tracking-widest border-b flex items-center justify-between'
+                <div className="flex flex-col flex-1 min-h-0 min-w-0 w-full">
+                <div className='px-2 py-1.5 border-b flex items-center gap-1 min-w-0 overflow-hidden'
                     style={{ color: 'var(--color-on-surface-variant)', borderColor: 'var(--color-outline)' }} >
-                    <span className='text-xs'>프레임 {frames.length}개</span>
+                    <button 
+                        type="button" 
+                        onClick={() => { 
+                            setGroupByTag(value => !value); 
+                            setDetailFrameId(null); 
+                        }}
+                        aria-pressed={groupByTag}
+                        title={groupByTag ? '태그 정렬 해제' : '태그별 정렬: 첫 등장 순서, 미지정은 마지막'}
+                        className="flex flex-1 min-w-0 items-center gap-1 rounded px-1 py-1 text-xs hover:bg-surface-container"
+                        style={{ color: groupByTag ? 'var(--color-primary)' : undefined }}>
+                        <span className="material-symbols-outlined text-base flex-shrink-0">sort</span>
+                        <span className="truncate">태그 정렬</span>
+                    </button>
+                    <button 
+                        type="button" 
+                        onClick={toggleActiveTagPin}
+                        disabled={!activeTag} aria-pressed={isActiveTagPinned}
+                        aria-label={activeTag ? `${activeTag.name} 태그 ${isActiveTagPinned ? '고정 해제' : '고정'}` : '태그가 있는 프레임을 선택하세요'}
+                        title={activeTag ? `${activeTag.name} 태그 ${isActiveTagPinned ? '고정 해제' : '상단 고정'}` : '태그가 있는 프레임을 선택하세요'}
+                        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                        style={{ color: isActiveTagPinned ? 'var(--color-primary)' : undefined,
+                            background: isActiveTagPinned ? 'var(--color-surface-container-low)' : undefined }}>
+                        <span className="material-symbols-outlined text-base">{isActiveTagPinned ? 'keep' : 'keep_off'}</span>
+                    </button>
                 </div>
 
                 {/* 프레임 목록 */}
                 <div ref={frameListRef} className="flex-1 overflow-y-auto p-2 space-y-1.5">
-                    {frames.map((frame, index) => {
+                    {displayedFrames.map(({ frame, index }) => {
                         const isActive = frame.id === activeFrameId;
 
                         // 현재 프레임의 tagId와 일치하는 태그 정보를 찾습니다.
@@ -116,10 +158,10 @@ export function EditorFrameBar({
                             {/* 태그 라벨 (좌측 상단, Hover 시 표출) */}
                             {currentTag && (
                                 <div
-                                    className="absolute top-1 left-1 z-10 px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow-sm opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+                                    className="absolute top-1 left-1 z-10 max-w-[calc(100%-2rem)] truncate px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow-sm pointer-events-none"
                                     style={{ backgroundColor: currentTag.color }}
                                 >
-                                    {currentTag.name}
+                                    {pinnedTagIds.includes(currentTag.id) ? '📌 ' : ''}{currentTag.name}
                                 </div>
                             )}
                             <button onClick={(e) => {
@@ -169,7 +211,7 @@ export function EditorFrameBar({
                                 // 만약 모든 레이어에 아무런 그림이 없다면 Empty 표시
                                 const hasAnyImage = layerPreviews.some((lp) => lp.src);
                                 if(!hasAnyImage){
-                                    return <span className="text-[10px] text-gray-500 z-10">Empty</span>;
+                                    return <span className="min-w-0 truncate text-[10px] text-gray-500 z-10">Empty</span>;
                                 }
 
                                 // 수집된 레이어들을 CSS 절대 좌표(absolute)를 이용해 아래서부터 위로 차곡차곡 겹쳐서 렌더링
