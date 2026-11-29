@@ -21,12 +21,12 @@ interface Candidate {
 const MAX_SIDE = 124 // 학습 데이터 상한(백엔드·ml과 같음)
 const MAX_CANDIDATES = 4
 const POLL_MS = 2000
-const MODEL_LABEL: Record<string, string> = { v8_14000: '뼈대 조건', v7_12000: '기본', v6_14000: '이전 판' }
+const MODEL_LABEL: Record<string, string> = { v9_14000: '움직임 지도', v8_14000: '뼈대 조건', v7_12000: '기본' }
 
 /**
  * 에디터 AI 패널 — 가운데 프레임 만들기(자체 생성 모델).
  * 앞·뒤 키프레임을 고르고 [가운데 프레임 만들기] → 작업 번호를 받아 2초마다 상태를 물음(1~2분) →
- * 후보가 쌓임(누를 때마다 하나, 최대 4개, 모델은 v8·v7·v6 차례) → 하나 골라 [프레임으로 넣기](앞 프레임 바로 뒤).
+ * 후보가 쌓임(누를 때마다 하나, 최대 4개, 모델은 v9·v8·v7 차례) → 하나 골라 [프레임으로 넣기](앞 프레임 바로 뒤).
  * 넣은 뒤 작가가 고쳐 쓰는 '제안'. 앞·뒤를 바꾸면 후보는 비움(다른 두 장의 결과라서).
  */
 export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props) {
