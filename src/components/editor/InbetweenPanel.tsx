@@ -3,7 +3,7 @@ import type { CanvasState } from '../../type/editor'
 import { aiApi } from '../../api/aiApi'
 import { renderFrames } from '../../lib/editorExport'
 import { toast } from '../../store/toastStore'
-import { getErrorMessage } from '../../lib/errorUtils'
+import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
 
 interface Props {
   state: CanvasState
@@ -21,6 +21,7 @@ interface Candidate {
 const MAX_SIDE = 124 // 학습 데이터 상한(백엔드·ml과 같음)
 const MAX_CANDIDATES = 4
 const POLL_MS = 2000
+const POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 멈춤(작업은 남겨 두고 다음에 누르면 이어서 물음)
 const MODEL_LABEL: Record<string, string> = { v9_14000: '움직임 지도', v8_14000: '뼈대 조건', v7_12000: '기본' }
 
 /**
@@ -42,6 +43,8 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
   const genRef = useRef(0) // 앞·뒤를 바꾸거나 패널이 사라지면 늘려서 진행 중 결과를 버림
   const viewRef = useRef<HTMLCanvasElement>(null)
   const sideRef = useRef<{ a: HTMLCanvasElement; c: HTMLCanvasElement } | null>(null)
+  // 만들어 둔 작업(상태 묻기가 끊겨도 같은 작업을 다시 물을 수 있게 — 진행 중 1개 제한(429) 때문에 새로 만들면 막힘)
+  const pendingRef = useRef<{ jobId: string; aId: string; cId: string; a: HTMLCanvasElement; c: HTMLCanvasElement } | null>(null)
 
   // 지금 프레임이 바뀌면 앞 = 지금, 뒤 = 다음으로 맞춤(만드는 중이면 그대로)
   useEffect(() => {
@@ -84,21 +87,40 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
     setProgress({ status: 'sending', ahead: 0, since: Date.now() })
     setNow(Date.now())
     try {
-      const [a, c] = await renderFrames({ ...state, frames: [fa, fc] })
-      const b64 = (cv: HTMLCanvasElement) => cv.toDataURL('image/png').split(',')[1]
-      const created = await aiApi.createInbetweenJob({ imageA: b64(a), imageC: b64(c), candidate: prev.length })
-      if (!alive()) return
-      const jobId = created.data.data.jobId
+      let pend = pendingRef.current
+      if (!pend || pend.aId !== fa.id || pend.cId !== fc.id) {
+        const [a, c] = await renderFrames({ ...state, frames: [fa, fc] })
+        if (!alive()) return // 그리는 동안 패널이 닫힘 — 작업을 만들지 않음(만들면 진행 중 1개 제한에 걸림)
+        const b64 = (cv: HTMLCanvasElement) => cv.toDataURL('image/png').split(',')[1]
+        const created = await aiApi.createInbetweenJob({ imageA: b64(a), imageC: b64(c), candidate: prev.length })
+        pend = { jobId: created.data.data.jobId, aId: fa.id, cId: fc.id, a, c }
+        pendingRef.current = pend
+        if (!alive()) return
+      }
+      const { jobId, a, c } = pend
+      let fails = 0
       for (;;) {
         await new Promise((r) => setTimeout(r, POLL_MS))
         if (!alive()) return
-        const j = (await aiApi.getInbetweenJob(jobId)).data.data
+        let j
+        try {
+          j = (await aiApi.getInbetweenJob(jobId)).data.data
+          fails = 0
+        } catch (e) {
+          if (getErrorStatus(e) === 404) { // 작업이 사라짐(서버 재시작·보관 시간 지남) — 다음에 새로 만듦
+            pendingRef.current = null
+            throw e
+          }
+          if (++fails >= POLL_FAILS) throw e // 작업은 남겨 둠 → 다시 누르면 같은 작업을 이어서 물음
+          continue
+        }
         if (!alive()) return
         if (j.status === 'queued' || j.status === 'running') {
           const st = j.status
           setProgress((p) => ({ status: st, ahead: j.ahead ?? 0, since: p?.since ?? Date.now() }))
           continue
         }
+        pendingRef.current = null // 끝남(성공·실패) — 다음은 새 작업
         if (j.status === 'done' && j.image) {
           // 만드는 동안 앞·뒤 고르기는 잠겨 있으니 이 결과는 지금 고른 두 장의 것
           sideRef.current = { a, c }

@@ -85,7 +85,7 @@ export const aiApi = {
   /**
    * 가운데 프레임 만들기(자체 생성 모델) — 키프레임 두 장(같은 캔버스, 긴 변 124칸 이하) → 작업 번호.
    * 결과는 getInbetweenJob으로 물어봄(1~2분). 같은 사람은 진행 중 1개(429 INBETWEEN_JOB_ACTIVE).
-   * candidate = 몇 번째 후보인지(0 v8 · 1 v7 · 2 v6 · 3 v8 …)
+   * candidate = 몇 번째 후보인지(0 v9 · 1 v8 · 2 v7 · 3 v9 …)
    */
   createInbetweenJob: (body: { imageA: string; imageC: string; candidate: number }) =>
     api.post<{ success: boolean; data: InbetweenJob }>('/api/ai/inbetween/jobs', body, { timeout: AI_TIMEOUT_MS }),
