@@ -21,14 +21,14 @@ export function EditorResourceGauge({
     setPosition,
 }: ResourceGaugeProps) {
     const usage = projectResources(state); // 상태(픽셀수, 프레임 수, 각 프레임별 레이어의 개수) 집계
-    const ratio = usage.pixels / MAX_PROJECT_PIXELS; // 최대 픽셀 대비 현재 사용중인 픽셀의 '비율'
+    const ratio = usage.pixelCount / MAX_PROJECT_PIXELS; // 최대 픽셀 대비 현재 사용중인 픽셀의 '비율'
     const percent = Math.ceil(ratio * 100); // 백분율로 변환한 뒤 소수점을 올림 처리한 정수(UI 숫자 표시에 사용)
     const gaugeColor = ratio >= 0.95 ? '#dc2626' : ratio >= 0.8 ? '#eab308' : '#16a34a'; // 사용 비율에 따라 게이지 색상 조절
-    const remainingPixels = Math.max(0, MAX_PROJECT_PIXELS - usage.pixels); // 여유분이 얼마 남았는지에 대한 정보
+    const remainingPixels = Math.max(0, MAX_PROJECT_PIXELS - usage.pixelCount); // 여유분이 얼마 남았는지에 대한 정보
     const canvasArea = state.width * state.height; // 캔버스 1장의 면적
     const availableLayers = canvasArea > 0 ? Math.floor(remainingPixels / canvasArea) : 0; // 남은 픽셀로 앞으로 몇 개의 레이어를 더 추가할 수 있는지 계산
     const layers = state.frames.find(f => f.id === activeFrameId)?.layers.length ?? state.frames[0]?.layers.length ?? 0; // 활성 프레임의 레이어 개수
-    const exceeded = usage.pixels > MAX_PROJECT_PIXELS || usage.frames > MAX_PROJECT_FRAMES || usage.maxLayers > MAX_FRAME_LAYERS; // 프로젝트의 허용 한계치 초과 여부
+    const exceeded = usage.pixelCount > MAX_PROJECT_PIXELS || usage.frameCount > MAX_PROJECT_FRAMES || usage.maxLayerCount > MAX_FRAME_LAYERS; // 프로젝트의 허용 한계치 초과 여부
     const id = useId(); // 고유 식별자
 
     return (
@@ -37,7 +37,7 @@ export function EditorResourceGauge({
             {/* 프로젝트 리소스 사용량*/}
             <progress 
                 aria-label="프로젝트 리소스 사용량" 
-                value={Math.min(usage.pixels, MAX_PROJECT_PIXELS)} 
+                value={Math.min(usage.pixelCount, MAX_PROJECT_PIXELS)} 
                 max={MAX_PROJECT_PIXELS}
                 className="h-2 w-20" 
                 style={{ accentColor: gaugeColor }}
@@ -99,23 +99,23 @@ export function EditorResourceGauge({
                     </div>
                     <progress 
                         aria-label="상세 픽셀 예산 사용량" 
-                        value={Math.min(usage.pixels, MAX_PROJECT_PIXELS)} max={MAX_PROJECT_PIXELS}
+                        value={Math.min(usage.pixelCount, MAX_PROJECT_PIXELS)} max={MAX_PROJECT_PIXELS}
                         className="block h-2 w-full" style={{ accentColor: gaugeColor }} 
                     />
-                    <p className="text-xs">{number(usage.pixels)} / {number(MAX_PROJECT_PIXELS)} 픽셀</p>
+                    <p className="text-xs">{number(usage.pixelCount)} / {number(MAX_PROJECT_PIXELS)} 픽셀</p>
                     <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-xs">
                         <dt>남은 픽셀 사용량</dt><dd className="text-right">
                             {number(remainingPixels)} 픽셀
                             <span className="mt-1 block text-on-surface-variant">(레이어 {number(availableLayers)}개 추가 가능)</span>
                         </dd>
                         <dt>캔버스 크기</dt><dd className="text-right">{number(state.width)} × {number(state.height)} px</dd>
-                        <dt>전체 레이어 합계</dt><dd className="text-right">{number(usage.layers)}개</dd>
-                        <dt>프레임</dt><dd className="text-right">{usage.frames} / {MAX_PROJECT_FRAMES}개</dd>
+                        <dt>전체 레이어 합계</dt><dd className="text-right">{number(usage.layerCount)}개</dd>
+                        <dt>프레임</dt><dd className="text-right">{usage.frameCount} / {MAX_PROJECT_FRAMES}개</dd>
                         <dt>현재 프레임 레이어</dt><dd className="text-right">{layers} / {MAX_FRAME_LAYERS}개</dd>
-                        <dt>프레임당 최대 레이어</dt><dd className="text-right">{usage.maxLayers} / {MAX_FRAME_LAYERS}개</dd>
+                        <dt>프레임당 최대 레이어</dt><dd className="text-right">{usage.maxLayerCount} / {MAX_FRAME_LAYERS}개</dd>
                     </dl>
                     <p className="border-t border-outline pt-3 text-xs leading-relaxed text-on-surface-variant">
-                        {number(state.width)} × {number(state.height)}(현재 캔버스 기준) × 전체 레이어 {number(usage.layers)}개로 계산해요.
+                        {number(state.width)} × {number(state.height)}(현재 캔버스 기준) × 전체 레이어 {number(usage.layerCount)}개로 계산해요.
                         숨긴 레이어와 빈 레이어도 포함하며, 실제 메모리 사용량과는 달라요.
                         추가 가능 레이어 수는 남은 총 픽셀한도 기준이며, 프레임당 최대 {MAX_FRAME_LAYERS}개 제한도 적용돼요.
                     </p>

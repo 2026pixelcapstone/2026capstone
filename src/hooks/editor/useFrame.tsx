@@ -1,4 +1,4 @@
-import { resourceError } from '../../utils/editorResources';
+import { projectResources, resourceError } from '../../utils/editorResources';
 import { toast } from '../../store/toastStore';
 // src/components/useAnimation.tsx
 import { useCallback, useState } from 'react';
@@ -41,7 +41,7 @@ export function useFrame({
             layers: [createDefaultLayer()],
         };
         const nextFrames = [...frames, newFrame];
-        const error = resourceError({ ...state, frames: nextFrames }, state);
+        const error = resourceError(projectResources({ ...state, frames: nextFrames }), projectResources(state));
         if (error) { toast.error(error); return; }
 
         const nextIdx = nextFrames.length - 1;

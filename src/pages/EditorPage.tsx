@@ -314,7 +314,7 @@ export default function EditorPage() {
   // ── useEditorProject 훅 ──────────────
   const { 
     projectId, projectTitle,saving,isPublic,isSaveModalOpen, isSaveAsMode, setProjectTitle,
-    setIsSaveModalOpen, handleSave, openSaveModal, replaceProject, restoreProject, loadProjectHere,
+    setIsSaveModalOpen, handleSave, openSaveModal, replaceProject, restoreProject, loadProjectHere, resourceBaseLine,
   } = useEditorProject({
     isLoggedIn,
     stageRef,
@@ -362,7 +362,7 @@ export default function EditorPage() {
   // ── 여러 프로젝트 탭(PR-E) ──────────────
   const tabs = useEditorTabs({
     getHistory: getSnapshot,
-    meta: { projectId, title: projectTitle, isPublic },
+    meta: { projectId, title: projectTitle, isPublic, resourceBaseLine },
     unsaved,
     palette: paletteColors,
     activeFrameId,
@@ -841,7 +841,8 @@ export default function EditorPage() {
   const handleAddShadeLayer = useCallback((frameId: string, pixelData: string) => {
     if (!state.frames.some((f) => f.id === frameId)) return false;
     const prevLayerId = activeLayerId;
-    addLayer(frameId, { name: '명암 제안', pixelData });
+    // 
+    if(!addLayer(frameId, { name: '명암 제안', pixelData })) return false;
     if (frameId !== activeFrameId) setActiveLayerId(prevLayerId);   // 다른 프레임에 넣었으면 지금 선택 유지
     return true;
   }, [state.frames, addLayer, activeFrameId, activeLayerId, setActiveLayerId]);

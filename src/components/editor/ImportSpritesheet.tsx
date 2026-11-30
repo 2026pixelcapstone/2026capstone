@@ -93,11 +93,11 @@ export function ImportSpritesheet({ current, initialWidth, initialHeight, initia
     const usage = projectResources(current);
     const finalArea = validSize ? Math.max(current.width, width) * Math.max(current.height, height) : 0;
     const available = Number.isFinite(finalArea) && finalArea > 0
-        ? Math.max(0, Math.min(MAX_FRAMES - usage.frames,
-            Math.floor(MAX_PROJECT_PIXELS / finalArea) - usage.layers))
+        ? Math.max(0, Math.min(MAX_FRAMES - usage.frameCount,
+            Math.floor(MAX_PROJECT_PIXELS / finalArea) - usage.layerCount))
         : 0;
     const count = requestedCount ?? Math.min(total, available);
-    const expectedPixels = finalArea * (usage.layers + Math.max(0, count));
+    const expectedPixels = finalArea * (usage.layerCount + Math.max(0, count));
     const selected = useMemo(() => candidates.slice(0, Math.max(0, count)), [candidates, count]);
     const error = !image ? '' : !validSize ? `프레임 크기는 1~${MAX_CANVAS_SIZE}px 사이의 정수로 입력해 주세요.`
         : !autoSplit && cols * rows > 65536 ? '칸이 너무 많아요. 칸 너비나 높이를 늘려 주세요.'
@@ -256,7 +256,7 @@ export function ImportSpritesheet({ current, initialWidth, initialHeight, initia
                     <div className="flex justify-center overflow-auto rounded-lg border border-outline p-2" style={{ background: 'repeating-conic-gradient(#8882 0% 25%, transparent 0% 50%) 0 / 16px 16px' }}>
                         <canvas ref={previewRef} aria-label="스프라이트 시트 분할 미리보기" className="max-w-full object-contain" style={{ imageRendering: 'pixelated' }} />
                     </div>
-                    <p className="text-sm" role="status">가져온 뒤 프로젝트 리소스 {Number.isFinite(expectedPixels) ? Math.ceil(expectedPixels / MAX_PROJECT_PIXELS * 100) : '—'}% · 프레임 {usage.frames + selected.length}/{MAX_FRAMES}개 · 추가 가능 {Number.isFinite(available) ? available : 0}개</p>
+                    <p className="text-sm" role="status">가져온 뒤 프로젝트 리소스 {Number.isFinite(expectedPixels) ? Math.ceil(expectedPixels / MAX_PROJECT_PIXELS * 100) : '—'}% · 프레임 {usage.frameCount + selected.length}/{MAX_FRAMES}개 · 추가 가능 {Number.isFinite(available) ? available : 0}개</p>
                     <p className="text-xs">가져올 프레임 {selected.length}개 · 빈 칸 {skipEmpty ? cells.length - total : 0}개 제외 · 최대 {MAX_FRAMES}개.
                         작은 그림은 늘리지 않고 아래 중앙에 맞춰 투명 여백으로 채워요. 입력 크기보다 큰 그림은 잘릴 수 있어요. 흰색 등 불투명한 배경은 공백으로 처리하지 않아요.</p>
                 </>}

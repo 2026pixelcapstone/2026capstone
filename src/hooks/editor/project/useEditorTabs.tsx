@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CanvasState, FrameData, LayerData } from '../../../type/editor';
 import type { HistoryState } from '../useHistory';
-import type { ProjectMeta } from './useEditorProject';
+import type { ProjectMeta } from '../../../type/editor';
 import { createInitialCanvasData, DEFAULT_PROJECT_TITLE, MAX_HISTORY_SIZE, PALETTE_COLORS } from '../../../constants/editor/editor';
 import { toast } from '../../../store/toastStore';
 
@@ -68,7 +68,7 @@ function blankTab(): EditorTab {
     return {
         key: newKey(),
         history: { past: [], present: canvas, future: [] },
-        meta: { projectId: null, title: DEFAULT_PROJECT_TITLE, isPublic: false },
+        meta: { projectId: null, title: DEFAULT_PROJECT_TITLE, isPublic: false, resourceBaseLine: null },
         unsaved: false,
         palette: [...PALETTE_COLORS],
         activeFrameId: canvas.frames[0].id,
@@ -240,11 +240,11 @@ export function useEditorTabs(live: Live, apply: Apply) {
     const forgetProject = useCallback((pid: number) => {
         const l = liveRef.current;
         if (l.meta.projectId === pid) {
-            applyRef.current.restoreProject({ ...l.meta, projectId: null });
+            applyRef.current.restoreProject({ ...l.meta, projectId: null, resourceBaseLine: null });
             applyRef.current.setUnsaved(true);
         }
         setTabs(prev => prev.map(t => (t.key !== activeKeyRef.current && t.meta.projectId === pid)
-            ? { ...t, meta: { ...t.meta, projectId: null }, unsaved: true } : t));
+            ? { ...t, meta: { ...t.meta, projectId: null, resourceBaseLine: null }, unsaved: true } : t));
     }, []);
 
     /** 다른 탭으로 보내기 — 지금 레이어는 받는 탭의 현재 프레임에 새 레이어로, 지금 프레임은 받는 탭 맨 끝에 새 프레임으로 */

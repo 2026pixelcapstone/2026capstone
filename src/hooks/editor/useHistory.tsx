@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import {MAX_HISTORY_SIZE} from '../../constants/editor/editor'
 import { CanvasState } from "../../type/editor";
 
-import { resourceError } from '../../utils/editorResources';
+import { projectResources, resourceError } from '../../utils/editorResources';
 import { toast } from '../../store/toastStore';
 
 // 1. 상태 타입 정의 (탭 전환 때 통째로 꺼내 두었다 되살리므로 export)
@@ -34,7 +34,7 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
                 ? action.newPresent(present) : action.newPresent;
             // 현재 값과 동일하면 상태를 변경하지 않음
             if(resolvedPresent === present) return state;
-            const error = resourceError(resolvedPresent, present);
+            const error = resourceError(projectResources(resolvedPresent), projectResources(present));
             if (error) return { ...state, rejection: { message: error } };
 
             const newPast = [...past, present]; // 현재가 과거에 쌓인다
@@ -51,7 +51,7 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
                 ? action.newPresent(present) : action.newPresent;
 
             if(resolvedPresent === present) return state;
-            const error = resourceError(resolvedPresent, present);
+            const error = resourceError(projectResources(resolvedPresent), projectResources(present));
             if (error) return { ...state, rejection: { message: error } };
 
             return {

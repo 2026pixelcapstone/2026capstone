@@ -1,4 +1,4 @@
-import { resourceError } from '../../utils/editorResources';
+import { projectResources, resourceError } from '../../utils/editorResources';
 import { toast } from '../../store/toastStore';
 import React, { useCallback } from "react";
 import { CanvasState } from "../../type/editor";
@@ -29,8 +29,10 @@ export function useFrameOps({ state, activeFrameId, activeLayerId, setActiveFram
             id: `frame-${crypto.randomUUID()}`,
             layers: src.layers.map(l => ({ ...l, id: `layer-${crypto.randomUUID().slice(0, 8)}` })),
         };
-        const error = resourceError({ ...state, frames: [...state.frames, copy] }, state);
+        // 프레임에 붙혀넣기를 했을 때의 리소스와 현재 상태 리소스를 비교함
+        const error = resourceError(projectResources({ ...state, frames: [...state.frames, copy] }), projectResources(state));
         if (error) { toast.error(error); return; }
+
         setWithHistory(prev => {
             const at = prev.frames.findIndex(f => f.id === src.id);
             if (at < 0) return prev;
@@ -85,8 +87,10 @@ export function useFrameOps({ state, activeFrameId, activeLayerId, setActiveFram
                 }],
             };
         });
-        const error = resourceError({ ...state, frames: [...state.frames, ...made] }, state);
+        // 프레임 사이에 새 프레임을 넣었을 때의 리소스와 현재 상태 리소스 비교 
+        const error = resourceError(projectResources({ ...state, frames: [...state.frames, ...made] }), projectResources(state));
         if (error) { toast.error(error); return 0; }
+
         const k = made.length;
         setWithHistory(prev => {
             const at = prev.frames.findIndex(f => f.id === afterId);

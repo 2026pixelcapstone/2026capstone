@@ -1,8 +1,8 @@
-import { assertResources } from '../../../utils/editorResources';
+import { assertResources, projectResources } from '../../../utils/editorResources';
 import { getCacheKey } from "../../../utils/editorUtils";
 import { compositeVisibleFrame } from "../../../utils/blendMode";
 import { CanvasSaveRequest, editorApi, FrameSaveRequest, LayerSaveRequest } from "../../../api/editorApi";
-import { CanvasState, LayerData} from "../../../type/editor";
+import { CanvasState, LayerData, ProjectResources} from "../../../type/editor";
 import { useCallback, useRef, useState } from "react";
 import api from "../../../lib/axios";
 import Konva from "konva";
@@ -13,11 +13,22 @@ interface BulkUploadResponse {
   data: string[]; // 업로드된 파일들의 URL 배열
 }
 
+interface SaveProjectOptions{
+    projectId: number | null;
+    state: CanvasState;
+    nextTitle: string; 
+    isNextPublic: boolean;
+    palette?: string[];
+    resourceBaseLine: ProjectResources | null;
+}
+
 interface SaveProjectResult{
     projectId: number;
     title: string;
     isPublic: boolean;
+    savedResource: ProjectResources;
 }
+
 
 export interface UseEditorProps{
     stageRef: React.RefObject<Konva.Stage | null>;
@@ -32,7 +43,7 @@ export const useEditorSave = ({
     const savingRef = useRef(false);
 
      // ── 프로젝트 서버 저장 로직 ──────────────────────────────────────────
-    const saveProject = useCallback(async (projectId: number | null, state: CanvasState, nextTitle: string, isNextPublic: boolean, palette?: string[]) 
+    const saveProject = useCallback(async (saveProjectOptions: SaveProjectOptions) 
     : Promise<SaveProjectResult | null> => {
         if (savingRef.current) return null;
 
@@ -42,11 +53,19 @@ export const useEditorSave = ({
         savingRef.current = true;
         setSaving(true);
         
+        let state = saveProjectOptions.state;
+        let nextTitle = saveProjectOptions.nextTitle;
+        let isNextPublic = saveProjectOptions.isNextPublic;
+
         try {
-            assertResources(state);
+            const savedResources = projectResources(state);
+            const baseline = saveProjectOptions.projectId === null // projectId가 null이면 기준없이 검증
+                ? undefined
+                : saveProjectOptions.resourceBaseLine ?? undefined;
+            assertResources(savedResources, baseline); // 리소스 한도 초과 검증
+
             const layerFormData = new FormData();
             const uploadedLayerKeys: string[] = [];
-
             layerFormData.set("folder", "projects/images");
 
             // 첫 프레임을 합성하고, 합성할 수 없으면 스테이지로 썸네일을 만든다.
@@ -135,13 +154,13 @@ export const useEditorSave = ({
             const canvasSaveRequest : CanvasSaveRequest = {
                 frameSaveRequests: frameToSave,
                 // 서버 형식(#RRGGBB·#RRGGBBAA)에 맞는 색만, 최대 256개 — 하나라도 어긋나면 저장 전체가 400이 되므로 미리 거름
-                ...(palette ? { palette: palette.filter(c => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(c)).slice(0, 256) } : {}),
+                ...(saveProjectOptions.palette ? { palette: saveProjectOptions.palette.filter(c => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(c)).slice(0, 256) } : {}),
                 width: state.width,
                 height: state.height,
             }
-
+           
             // 프로젝트 생성(Create) 또는 갱신(Update) 분기 조율
-            let pid = projectId;
+            let pid = saveProjectOptions.projectId;
             if (!pid) {
                 const res = await editorApi.createProjectWithCanvas({
                     title: nextTitle,
@@ -168,6 +187,7 @@ export const useEditorSave = ({
                 projectId: pid,
                 title: nextTitle,
                 isPublic: isNextPublic,
+                savedResource: savedResources,
             };
         }
         catch (error) {

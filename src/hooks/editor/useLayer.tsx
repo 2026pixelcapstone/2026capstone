@@ -1,4 +1,4 @@
-import { resourceError } from '../../utils/editorResources';
+import { projectResources, resourceError } from '../../utils/editorResources';
 import { toast } from '../../store/toastStore';
 import { CanvasState, FrameData, LayerData } from "../../type/editor";
 import { useCallback, useRef, useState } from "react";
@@ -32,13 +32,18 @@ export const useLayers = ({
     // init: 이름·그림을 채운 레이어로 추가(AI 명암 제안 등). 없으면 기존처럼 빈 'Layer N'
     const addLayer = useCallback((targetFrameId: string | null, init?: { name: string; pixelData: string }) => {
         if(!targetFrameId){
-            return;
+            return false;
         }
         const target = frames.find(f => f.id === targetFrameId);
-        if (!target) return;
-        const error = resourceError({ ...state, frames: frames.map(f => f === target
-            ? { ...f, layers: [...f.layers, f.layers[0]] } : f) }, state);
-        if (error) { toast.error(error); return; }
+        if (!target) return false;
+        const error = resourceError(
+            // 대상 프레임에 레이어를 하나 추가했을 때의 리소스와 현재 상태의 리소스를 비교함.
+            projectResources({ ...state, frames: frames.map(f => f === target
+            ? { ...f, layers: [...f.layers, f.layers[0]] } : f) }), 
+            projectResources(state)
+        );
+        
+        if (error) { toast.error(error); return false; }
         const newLayerId = `layer-${crypto.randomUUID().slice(0, 8)}`;
         
         if(!layerCountersRef.current[targetFrameId]){
@@ -69,6 +74,7 @@ export const useLayers = ({
         })
         setActiveLayer(newLayerId); // 생성 직후 방금 만든 레이어를 활성화
         setUnsaved(true);
+        return true;
     }, [state, frames, setWithHistory, setActiveLayer, setUnsaved]);
 
     // ── 레이어 삭제 ───────────────────────────────────
