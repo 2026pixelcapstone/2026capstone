@@ -5,13 +5,14 @@
  * - 사용자 id별로 나눠 다른 계정에 남의 작업이 뜨지 않게
  * - 되돌리기 기록은 넣지 않음(현재 그림만), 7일 지난 것은 버림
  */
-import type { CanvasState } from '../type/editor';
+import type { CanvasState, ProjectResources } from '../type/editor';
 
 const DB = 'pixelpilot-autosave';
 const STORE = 'sessions';
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AutosaveTab {
+    resourceBaseLine?: ProjectResources | null;
     projectId: number | null;
     title: string;
     isPublic: boolean;

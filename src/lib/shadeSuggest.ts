@@ -1,8 +1,34 @@
-import type { ShadeSuggestResult } from '../api/aiApi'
+import type { ShadeGenJob, ShadeSuggestResult } from '../api/aiApi'
 
 /** 명암 제안(자체 모델) 화면 쪽 계산 — 그림 자르기·응답 검증·명암 레이어 만들기. 서버 규칙과 맞춘 값. */
 export const SHADE_MAX_SIDE = 128     // v2 — 서버가 64 이하는 64, 그 이상은 128 캔버스로 계산
 export const SHADE_MIN_OPAQUE = 100   // 이보다 작은 그림은 대상 아님
+/** AI 명암 후보(명암 S1 생성 모델) — 학습 데이터 상한·학습한 빛 세 방향(135 왼쪽 위 · 90 위 · 45 오른쪽 위) */
+export const SHADE_GEN_MAX_SIDE = 124
+export const SHADE_GEN_ANGLES = [135, 90, 45]
+/** AI 명암 후보의 '약하게' 강도 키(화면 이름은 패널에서) — 1 = 그대로 */
+export const S1_SOFT = 0.5
+
+/**
+ * AI 명암 후보 결과 → 명암 제안 결과 모양(강도 1 = 그대로 · S1_SOFT = 약하게)으로 바꿈 — 미리보기·레이어 만들기를 v2와 같은 코드로 쓰려고.
+ * 형식 검사는 isValidShadeResult가 함(길이·글자·색).
+ */
+export function shadeGenToResult(j: ShadeGenJob): ShadeSuggestResult | null {
+  const w = j.width ?? 0
+  const h = j.height ?? 0
+  if (typeof j.levels !== 'string' || j.levels.length !== w * h || !Array.isArray(j.materials)) return null
+  const s = j.levels
+  const levels = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
+    const c = s[y * w + x]
+    return c === '.' ? null : Number(c) - 2
+  }))
+  // (12-02) '약하게' = 단계를 ±1로 자름(±2 → ±1). 후처리 시험(ml/scripts/s1_post.py)에서 눈에 띄게 차분해진 것이 이것뿐이라 화면 선택지로
+  const soft = s.replace(/0/g, '1').replace(/4/g, '3')
+  return {
+    width: w, height: h, angle: j.angle ?? 0, outlinePixels: 0, levels, materials: j.materials,
+    model: j.model ?? '', version: 's1', strengths: [1, S1_SOFT], defaultStrength: 1, levelsByStrength: { '1': s, [String(S1_SOFT)]: soft },
+  }
+}
 
 /** 보낸 그림(불투명 부분만 자른 것)과 캔버스 안 위치 */
 export interface ShadeCrop {

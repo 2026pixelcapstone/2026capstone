@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CanvasState, SaveModelData } from "../../../type/editor";
+import { CanvasState, ProjectMeta, ProjectResources, SaveModelData } from "../../../type/editor";
 import { useEditorLoad } from "./useEditorLoad";
 import { useEditorSave } from "./useEditorSave";
 import { createInitialCanvasData, DEFAULT_PROJECT_TITLE } from "../../../constants/editor/editor";
 import { toast } from "../../../store/toastStore";
 import { useSearchParams } from "react-router-dom";
 import Konva from "konva";
+import { projectResources } from "../../../utils/editorResources";
 
 
 interface UseEditorProjectProps {
@@ -27,12 +28,7 @@ interface UseEditorProjectProps {
     setPaletteColors?: React.Dispatch<React.SetStateAction<string[]>>;
 }
 
-/** 탭 전환 등으로 되살릴 프로젝트 정보 */
-export interface ProjectMeta {
-    projectId: number | null;
-    title: string;
-    isPublic: boolean;
-}
+
 
 export function useEditorProject({
     isLoggedIn,
@@ -53,8 +49,8 @@ export function useEditorProject({
 }: UseEditorProjectProps) {
     // 프로젝트 세대(버전)를 추적하는 ref
     const projectGenerationRef = useRef<number>(0);
-
     const [projectId, setProjectIdState] = useState<number | null>(null);
+
     // ID 갱신은 로드를 시작시키지 않고, URL 변경 시 중복 여부만 판단합니다.
     const currentProjectIdRef = useRef<number | null>(null);
     const loadControllerRef = useRef<AbortController | null>(null);
@@ -63,6 +59,7 @@ export function useEditorProject({
         currentProjectIdRef.current = next;
         setProjectIdState(next);
     }, []);
+
     const [projectTitle, setProjectTitle] = useState(DEFAULT_PROJECT_TITLE);
     const [isPublic, setIsPublic] = useState<boolean>(false);
     //const [editingTitle, setEditingTitle] = useState(false);
@@ -79,6 +76,8 @@ export function useEditorProject({
         peekLayerCanvas,
     });
 
+    const [resourceBaseLine, setResourceBaseLine] = useState<ProjectResources | null>(null);
+    
     // ── URL 파라미터로 프로젝트 불러오기 ──────────────
     useEffect(() => {
         if (!rawProjectId || !isLoggedIn) return
@@ -100,21 +99,23 @@ export function useEditorProject({
             setProjectTitle(proj.title)
             setCustomW(proj.width)
             setCustomH(proj.height)
-
             setIsPublic(proj.isPublic)
-            if (proj.palette && setPaletteColors) setPaletteColors(proj.palette)
-
+            
+            if (proj.palette && setPaletteColors) setPaletteColors(proj.palette);
+            
             // 1. 프레임 데이터 결정 (불러온 프레임이 있으면 사용하고, 없으면 기본 프레임 생성 또는 기존 프레임 유지)
             const framesToReset = proj.frames.length > 0 
             ? proj.frames 
             : createInitialCanvasData().frames; // 또는 prev/기존 frames 사용
             
-            reset({
+            const loadedState: CanvasState = {
                 frames: framesToReset,
                 width: proj.width,
                 height: proj.height,
-            })
-
+            }
+            reset(loadedState);
+            setResourceBaseLine(projectResources(loadedState));
+            
             setActiveFrameId(framesToReset[0]?.id ?? null);
             setActiveLayerId(framesToReset[0]?.layers[0]?.id ?? null);
 
@@ -129,8 +130,8 @@ export function useEditorProject({
             controller.abort();
             if (loadControllerRef.current === controller) loadControllerRef.current = null;
         }
-    }, [isLoggedIn, rawProjectId, loadProject, reset, setProjectId, setProjectTitle,
-        setCustomW, setCustomH, setActiveFrameId, setActiveLayerId, setPaletteColors])
+    }, [isLoggedIn, rawProjectId, loadProject, reset, setProjectId, setProjectTitle, setCustomW, setCustomH, 
+        setActiveFrameId, setActiveLayerId, setPaletteColors, setResourceBaseLine, setUnsaved])
 
 
     // ── 프로젝트 교체 ──────────────
@@ -151,6 +152,7 @@ export function useEditorProject({
         clearAllLayerCanvas();
 
         setProjectId(null);  // 불러온 .ppit은 새 작업(저장된 프로젝트 아님)
+        setResourceBaseLine(null); // 새 프로젝트이니 기준점 null로 초기화
         setProjectTitle(title || DEFAULT_PROJECT_TITLE);
         setIsPublic(false);
         setUnsaved(true);
@@ -166,7 +168,8 @@ export function useEditorProject({
         setCustomH(canvasData.height);
         
         // 캔버스·히스토리·프로젝트 정보 등 초기화
-    }, [setActiveFrameId, setActiveLayerId, setProjectId, setProjectTitle, setUnsaved, setSearchParams, setCustomW, setCustomH]);
+    }, [setActiveFrameId, setActiveLayerId, setProjectId, setProjectTitle, setUnsaved, setSearchParams, setCustomW, setCustomH, 
+        reset, resetLayerCounters, clearAllLayerCanvas, setResourceBaseLine]);
 
 
     // ── 새 프로젝트 ───────────────────────────────────
@@ -191,12 +194,14 @@ export function useEditorProject({
     
         // 기타 메타데이터 및 URL 초기화
         setProjectId(null);
+        setResourceBaseLine(null);
         setProjectTitle(DEFAULT_PROJECT_TITLE);
         setIsPublic(false);
         setUnsaved(false);
         // URL에 남은 projectId 쿼리 파라미터 제거
         setSearchParams({}, { replace: true });
-    }, [unsaved, setUnsaved, setSearchParams, setActiveFrameId, setActiveLayerId, reset, resetLayerCounters, clearAllLayerCanvas, setProjectId])
+    }, [unsaved, setUnsaved, setSearchParams, setActiveFrameId, setActiveLayerId, reset, resetLayerCounters, clearAllLayerCanvas, setProjectId, setResourceBaseLine])
+
 
     // 저장된 프로젝트 열기 (모달에서 선택) → URL projectId로 로드 effect 트리거
     const openProject = useCallback((pid: number) => {
@@ -207,7 +212,6 @@ export function useEditorProject({
         projectGenerationRef.current += 1; 
         setSearchParams({ projectId: String(pid) }, { replace: true })
         return true;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectId, unsaved, setSearchParams])
 
 
@@ -232,13 +236,14 @@ export function useEditorProject({
         const targetProjectId = isSaveAs ? null : projectId;
 
         try{
-            const result = await saveProject(
-                targetProjectId,
+            const result = await saveProject({
+                projectId: targetProjectId,
                 state,
                 nextTitle,
                 isNextPublic,
-                paletteColors,
-            );
+                palette: paletteColors,
+                resourceBaseLine: resourceBaseLine,
+            });
 
             if(!result){ return; }      
                   
@@ -255,8 +260,8 @@ export function useEditorProject({
             }, { replace: true });
             setProjectTitle(result.title);
             setIsPublic(result.isPublic === true);
+            setResourceBaseLine(result.savedResource);
             setUnsaved(false);
-
             setIsSaveModalOpen(false);
             toast.success('성공적으로 저장되었습니다.');
         }
@@ -265,7 +270,8 @@ export function useEditorProject({
             toast.error('저장에 실패했습니다.');
         }
 
-    }, [isLoggedIn, isPublic, saving, saveProject, projectId, state, projectTitle, setSearchParams, paletteColors])
+    }, [isLoggedIn, isPublic, saving, saveProject, projectId, state, projectTitle, setSearchParams, paletteColors, 
+        resourceBaseLine, setProjectId, setUnsaved, setResourceBaseLine])
 
     // ── 프로젝트 정보 되살리기(탭 전환) ──────────────
     // 그림·되돌리기 기록은 부르는 쪽(useEditorTabs)이 되살리고, 여기서는 id·제목·공개 여부와 주소만 맞춤.
@@ -277,6 +283,7 @@ export function useEditorProject({
         setProjectId(meta.projectId);
         setProjectTitle(meta.title || DEFAULT_PROJECT_TITLE);
         setIsPublic(meta.isPublic);
+        setResourceBaseLine(meta.projectId === null ? null : meta.resourceBaseLine ?? null);
         setSearchParams(prev => {
             const next = new URLSearchParams(prev);
             if (meta.projectId) next.set('projectId', String(meta.projectId));
@@ -312,9 +319,10 @@ export function useEditorProject({
             handleSave(null, false);
         }
 
-    }, [isLoggedIn, projectId, handleSave, setIsSaveAsMode, setIsSaveAsMode]);
+    }, [isLoggedIn, projectId, handleSave, setIsSaveAsMode]);
 
     return { 
+        resourceBaseLine,
         projectId, 
         projectTitle,
         saving,

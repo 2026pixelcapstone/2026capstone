@@ -42,7 +42,7 @@ export function useEditorAutosave({ userId, changeKey, snapshotAll, appendTabs }
         if (tabs.length === 0) return;
         const added = appendRef.current(tabs.map((t: AutosaveTab) => ({
             history: { past: [], present: t.canvas, future: [] },
-            meta: { projectId: t.projectId, title: t.title, isPublic: t.isPublic },
+            meta: { projectId: t.projectId, title: t.title, isPublic: t.isPublic, resourceBaseLine: t.resourceBaseLine ?? null },
             unsaved: true,
             palette: t.palette,
             activeFrameId: t.activeFrameId,
@@ -68,6 +68,7 @@ export function useEditorAutosave({ userId, changeKey, snapshotAll, appendTabs }
                 projectId: x.meta.projectId,
                 title: x.meta.title,
                 isPublic: x.meta.isPublic,
+                resourceBaseLine: x.meta.resourceBaseLine,
                 canvas: x.history.present,
                 palette: x.palette,
                 activeFrameId: x.activeFrameId,
