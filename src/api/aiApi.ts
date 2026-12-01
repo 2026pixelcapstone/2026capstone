@@ -30,6 +30,23 @@ export interface InbetweenJob {
   elapsedMs: number | null
 }
 
+/**
+ * AI 명암 후보 작업(명암 S1 생성 모델) — queued(ahead = 앞 작업 수, 중간 동작 포함) → running → done | failed.
+ * done이면 levels = 단계 문자열(행 우선, '0'~'4' = -2~+2, '.' = 대상 아님)·materials = 명암 제안과 같은 재질 색 계열.
+ */
+export interface ShadeGenJob {
+  jobId: string
+  status: 'queued' | 'running' | 'done' | 'failed'
+  ahead: number | null
+  width: number | null
+  height: number | null
+  angle: number | null
+  levels: string | null
+  materials: ShadeMaterial[] | null
+  model: string | null
+  elapsedMs: number | null
+}
+
 export interface ShadeMaterial {
   base: string
   pixels: number
@@ -92,4 +109,14 @@ export const aiApi = {
 
   getInbetweenJob: (jobId: string) =>
     api.get<{ success: boolean; data: InbetweenJob }>(`/api/ai/inbetween/jobs/${encodeURIComponent(jobId)}`),
+
+  /**
+   * AI 명암 후보 만들기(명암 S1 생성 모델) — 불투명 부분을 자른 PNG(긴 변 124칸 이하) + 광원(135·90·45만) → 작업 번호.
+   * 결과는 getShadeGenJob으로 물어봄(1분 안팎). 같은 사람은 진행 중 1개(429 SHADE_GEN_JOB_ACTIVE, 중간 동작과는 따로).
+   */
+  createShadeGenJob: (body: { imageBase64: string; angle: number }) =>
+    api.post<{ success: boolean; data: ShadeGenJob }>('/api/ai/shade-gen/jobs', body, { timeout: AI_TIMEOUT_MS }),
+
+  getShadeGenJob: (jobId: string) =>
+    api.get<{ success: boolean; data: ShadeGenJob }>(`/api/ai/shade-gen/jobs/${encodeURIComponent(jobId)}`),
 }

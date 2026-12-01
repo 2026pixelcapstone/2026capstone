@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { aiApi, type ShadeSuggestResult } from '../../api/aiApi'
 import { toast } from '../../store/toastStore'
-import { getErrorMessage } from '../../lib/errorUtils'
+import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
 import {
-  SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque, isValidShadeResult, rgbaToCanvas,
-  toLayerPixelData, type ShadeCrop,
+  SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
+  isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
+
+const GEN_POLL_MS = 2000
+const GEN_POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 멈춤(작업은 남겨 두고 다시 누르면 이어서 물음)
 
 /**
  * 광원 8방향(3×3에서 가운데 = 그림). 버튼 자리 = 빛이 오는 곳, 화살표 = 빛이 나아가는 방향(그림 쪽).
@@ -35,6 +38,18 @@ interface ShadeSnapshot {
   canvasW: number
   canvasH: number
   angle: number
+  /** v2 = 명암 제안(즉시, 강도 4단계) · s1 = AI 명암 후보(생성 모델, 강도 하나) */
+  source: 'v2' | 's1'
+}
+
+/** 만들어 둔 AI 명암 후보 작업 — 상태 묻기가 끊겨도 같은 작업을 다시 물을 수 있게(진행 중 1개 제한 때문에 새로 만들면 429) */
+interface PendingGen {
+  jobId: string
+  crop: ShadeCrop
+  frameId: string
+  canvasW: number
+  canvasH: number
+  angle: number
 }
 
 interface Props {
@@ -55,6 +70,20 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
   const [showOriginal, setShowOriginal] = useState(false)
   const reqIdRef = useRef(0)            // 세대 가드(늦게 온 응답이 최신 결과를 덮지 않게)
   const previewRef = useRef<HTMLCanvasElement>(null)
+  // AI 명암 후보(생성 모델, 1분 안팎)
+  const [gen, setGen] = useState<{ status: 'sending' | 'queued' | 'running'; ahead: number; since: number } | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const genRef = useRef(0)                // 패널이 사라지면 늘려서 기다리던 결과를 버림
+  const pendingRef = useRef<PendingGen | null>(null)
+
+  useEffect(() => () => { genRef.current++ }, [])
+
+  // 만드는 중 경과 시간 표시
+  useEffect(() => {
+    if (!gen) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [gen])
 
   const overlay = useMemo(() => (snap ? buildShadeOverlay(snap.crop, snap.data, strength) : null), [snap, strength])
 
@@ -100,7 +129,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
       if (!isValidShadeResult(data, crop.width, crop.height)) {
         throw new Error('명암 제안 응답 형식이 올바르지 않습니다.')
       }
-      setSnap({ crop, data, ...req })
+      setSnap({ crop, data, ...req, source: 'v2' })
       setStrength(data.defaultStrength)
       setShowOriginal(false)
     } catch (e) {
@@ -108,6 +137,85 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
       toast.error(getErrorMessage(e, '명암 제안에 실패했습니다.'))
     } finally {
       if (reqIdRef.current === reqId) setLoading(false)
+    }
+  }
+
+  /**
+   * AI 명암 후보 — 작업 번호를 받아 2초마다 상태를 물음. 이전 작업이 남아 있으면(묻기가 끊겼던 것) 새로 만들지 않고 그것을 이어서 물음.
+   * 결과는 요청 시점 그림(pending.crop) 기준 — 그 사이 그림을 고쳐도 그 그림에 맞춰 레이어를 만듦(v2와 같음).
+   */
+  const handleGenerate = async () => {
+    const stage = stageRef.current
+    if (!stage || !frameId || gen) return
+    const g = ++genRef.current
+    const alive = () => g === genRef.current
+    setGen({ status: 'sending', ahead: 0, since: Date.now() })
+    setNow(Date.now())
+    try {
+      let pend = pendingRef.current
+      if (!pend) {
+        if (!SHADE_GEN_ANGLES.includes(angle)) {
+          toast.error('AI 명암 후보는 빛이 왼쪽 위·위·오른쪽 위일 때만 만들 수 있습니다.')
+          return
+        }
+        const crop = cropOpaque(stage.toCanvas({ pixelRatio: 1 }))
+        if (!crop) {
+          toast.error('그림이 비어 있습니다.')
+          return
+        }
+        if (crop.width > SHADE_GEN_MAX_SIDE || crop.height > SHADE_GEN_MAX_SIDE) {
+          toast.error(`AI 명암 후보는 그림 부분이 긴 변 ${SHADE_GEN_MAX_SIDE}칸 이하여야 합니다(${crop.width}×${crop.height}).`)
+          return
+        }
+        if (crop.opaque < SHADE_MIN_OPAQUE) {
+          toast.error(`불투명 칸이 ${SHADE_MIN_OPAQUE}칸 이상인 그림만 만들 수 있습니다.`)
+          return
+        }
+        const created = await aiApi.createShadeGenJob({ imageBase64: crop.dataUrl, angle })
+        pend = { jobId: created.data.data.jobId, crop, frameId, canvasW, canvasH, angle }
+        pendingRef.current = pend
+        if (!alive()) return
+      }
+      const p = pend
+      let fails = 0
+      for (;;) {
+        await new Promise((r) => setTimeout(r, GEN_POLL_MS))
+        if (!alive()) return
+        let j
+        try {
+          j = (await aiApi.getShadeGenJob(p.jobId)).data.data
+          fails = 0
+        } catch (e) {
+          if (getErrorStatus(e) === 404) {    // 작업이 사라짐(서버 재시작·보관 시간 지남) — 다음에 새로 만듦
+            pendingRef.current = null
+            throw e
+          }
+          if (++fails >= GEN_POLL_FAILS) throw e
+          continue
+        }
+        if (!alive()) return
+        if (j.status === 'queued' || j.status === 'running') {
+          const st = j.status
+          setGen((x) => ({ status: st, ahead: j.ahead ?? 0, since: x?.since ?? Date.now() }))
+          continue
+        }
+        pendingRef.current = null             // 끝남(성공·실패) — 다음은 새 작업
+        const data = j.status === 'done' ? shadeGenToResult(j) : null
+        if (!data || !isValidShadeResult(data, p.crop.width, p.crop.height)) {
+          toast.error('AI 명암 후보를 만들지 못했습니다. 다시 시도해 주세요.')
+          break
+        }
+        reqIdRef.current++                    // 기다리던 명암 제안(v2) 응답이 이 결과를 덮지 않게
+        setLoading(false)
+        setSnap({ crop: p.crop, data, frameId: p.frameId, canvasW: p.canvasW, canvasH: p.canvasH, angle: p.angle, source: 's1' })
+        setStrength(1)
+        setShowOriginal(false)
+        break
+      }
+    } catch (e) {
+      if (alive()) toast.error(getErrorMessage(e, 'AI 명암 후보를 만들지 못했습니다.'))
+    } finally {
+      if (alive()) setGen(null)
     }
   }
 
@@ -133,6 +241,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
 
   const angleLabel = (a: number) => DIRECTIONS.find((d) => d.angle === a)?.label ?? `${a}°`
   const sizeChanged = snap && (snap.canvasW !== canvasW || snap.canvasH !== canvasH)
+  const genSec = gen ? Math.max(0, Math.round((now - gen.since) / 1000)) : 0
 
   return (
     <div className="p-3 rounded-lg bg-surface-container-low border border-outline">
@@ -171,6 +280,21 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
       <p className="mt-1 text-[10px] text-on-surface-variant">
         {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE} 이하 그림 · 같은 사람은 5초에 한 번
       </p>
+      <button
+        type="button"
+        onClick={handleGenerate}
+        disabled={!!gen || !frameId || (!pendingRef.current && !SHADE_GEN_ANGLES.includes(angle))}
+        className="w-full mt-2 py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container disabled:opacity-50"
+        style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
+      >
+        {gen ? 'AI 명암 후보 만드는 중…' : 'AI 명암 후보 만들기(1분 안팎)'}
+      </button>
+      <p className="mt-1 text-[10px] text-on-surface-variant" aria-live="polite">
+        {gen
+          ? `${gen.status === 'sending' ? '보내는 중…'
+            : gen.status === 'queued' ? `차례를 기다리는 중(앞에 ${gen.ahead}개)…` : '그리는 중…'} ${genSec}초`
+          : `생성 모델 · 빛 왼쪽 위·위·오른쪽 위만 · 긴 변 ${SHADE_GEN_MAX_SIDE}칸 이하`}
+      </p>
 
       {snap && overlay && (
         <div className="mt-3">
@@ -195,8 +319,8 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
             <canvas ref={previewRef} style={{ imageRendering: 'pixelated', maxWidth: '100%' }}
               aria-label={showOriginal ? '원본 미리보기' : '명암 제안 미리보기'} role="img" />
           </div>
-          <div className="text-[11px] mb-1 text-on-surface-variant">명암 양</div>
-          <div className="flex gap-1 mb-2">
+          {snap.source === 'v2' && <div className="text-[11px] mb-1 text-on-surface-variant">명암 양</div>}
+          {snap.source === 'v2' && <div className="flex gap-1 mb-2">
             {snap.data.strengths.map((s) => (
               <button
                 key={s}
@@ -211,7 +335,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
                 {STRENGTH_LABEL[String(s)] ?? `${Math.round(s * 100)}%`}
               </button>
             ))}
-          </div>
+          </div>}
           <button
             type="button"
             onClick={handleAdd}
@@ -222,7 +346,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
             + 새 레이어로 추가
           </button>
           <p className="mt-1 text-[10px] text-on-surface-variant">
-            요청 시점 그림 기준 · 광원 {angleLabel(snap.angle)} · 바뀌는 칸 {overlay.changed}칸
+            {snap.source === 's1' ? 'AI 명암 후보' : '명암 제안'} · 요청 시점 그림 기준 · 광원 {angleLabel(snap.angle)} · 바뀌는 칸 {overlay.changed}칸
             {sizeChanged ? ' · 캔버스 크기가 바뀌어 다시 받아야 합니다' : ''}
           </p>
         </div>
