@@ -22,7 +22,11 @@ const MAX_SIDE = 124 // 학습 데이터 상한(백엔드·ml과 같음)
 const MAX_CANDIDATES = 4
 const POLL_MS = 2000
 const POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 멈춤(작업은 남겨 두고 다음에 누르면 이어서 물음)
-const MODEL_LABEL: Record<string, string> = { v9_14000: '움직임 지도', v8_14000: '뼈대 조건', v7_12000: '기본' }
+// (12-01 밤) 후보 = v9 저장점 3개(서버가 후보 번호 % 3으로 고름). 한 장이면 쓸 만함 77%, 셋 중 하나라도 100%(ml reports/19e)
+const MODEL_LABEL: Record<string, string> = {
+  v9_14000: '움직임 지도 A', v9_10000: '움직임 지도 B', v9_6000: '움직임 지도 C', v8_14000: '뼈대 조건', v7_12000: '기본',
+}
+const AUTO_COUNT = 3 // [후보 3개 한 번에] — 하나 끝나면 다음을 자동으로(사용자당 진행 1개라 차례로)
 
 /**
  * 에디터 AI 패널 — 가운데 프레임 만들기(자체 생성 모델).
@@ -59,11 +63,14 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
   useEffect(() => {
     if (!busy && pairIds && (pairIds[0] !== fa?.id || pairIds[1] !== fc?.id)) {
       setCands([])
+      autoRef.current = 0
       setPairIds(null)
     }
   }, [fa?.id, fc?.id, pairIds, busy])
 
   useEffect(() => () => { genRef.current++ }, []) // 사라지면 기다리던 결과 버림
+  const autoRef = useRef(0) // [후보 3개 한 번에]에서 남은 자동 생성 수(실패·취소하면 0)
+  const [autoTotal, setAutoTotal] = useState(0)
 
   // 진행 중 경과 시간 표시
   useEffect(() => {
@@ -129,11 +136,13 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
           setCands(next)
           setPick(next.length - 1)
         } else {
+          autoRef.current = 0
           toast.error('가운데 프레임을 만들지 못했습니다. 다시 시도해 주세요.')
         }
         break
       }
     } catch (e) {
+      autoRef.current = 0
       if (alive()) toast.error(getErrorMessage(e, '가운데 프레임을 만들지 못했습니다.'))
     } finally {
       if (alive()) {
@@ -141,6 +150,19 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
         setProgress(null)
       }
     }
+  }
+
+  // [후보 3개 한 번에] — 한 후보가 끝나 busy가 풀리고 후보가 늘면 다음 후보를 만듦(run은 그 렌더의 최신 후보 목록을 봄)
+  useEffect(() => {
+    if (busy || autoRef.current <= 0) return
+    autoRef.current--
+    void run()
+  }, [busy, cands]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runMany = () => {
+    autoRef.current = AUTO_COUNT - 1
+    setAutoTotal(AUTO_COUNT)
+    void run()
   }
 
   // 미리보기: 앞 | 고른 후보 | 뒤
@@ -191,7 +213,7 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
     <div className="p-3 rounded-lg bg-surface-container-low border border-outline space-y-3">
       <p className="text-[11px] text-on-surface-variant leading-relaxed">
         두 키프레임 사이 <b>가운데 한 장</b>을 AI가 그려 <b>제안</b>합니다. 작은·중간 동작(특히 사람 몸)에 맞춰 학습했고,
-        큰 동작은 잘 안 됩니다. 한 장에 1~2분 걸리고, 누를 때마다 다른 후보가 나옵니다.
+        큰 동작은 잘 안 됩니다. 후보마다 결과가 꽤 달라서 <b>여러 개 중 고르는 게</b> 가장 잘 맞습니다(한 장 1~2분).
       </p>
       <div className="flex items-center gap-2 text-xs text-on-surface">
         <select value={aIdx} onChange={(e) => setAIdx(Number(e.target.value))} aria-label="앞 키프레임" disabled={busy}
@@ -200,10 +222,17 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
         <select value={cIdx} onChange={(e) => setCIdx(Number(e.target.value))} aria-label="뒤 키프레임" disabled={busy}
           className="flex-1 p-1.5 rounded border bg-surface border-outline">{frameOpts}</select>
       </div>
-      <button type="button" onClick={run} disabled={busy || state.frames.length < 2 || tooBig}
+      <button type="button" onClick={runMany} disabled={busy || state.frames.length < 2 || tooBig}
         className="w-full py-1.5 text-xs font-bold rounded-lg text-white bg-primary disabled:opacity-50">
-        {busy ? '만드는 중…' : label}
+        {busy ? `만드는 중…${autoTotal > 0 ? ` (${Math.min(autoTotal, autoTotal - autoRef.current)}/${autoTotal})` : ''}`
+          : state.frames.length < 2 || tooBig ? label : `후보 ${AUTO_COUNT}개 한 번에 만들기(3~5분)`}
       </button>
+      {!busy && state.frames.length >= 2 && !tooBig && (
+        <button type="button" onClick={() => { autoRef.current = 0; setAutoTotal(0); void run() }}
+          className="w-full py-1 text-[11px] rounded-lg border border-outline text-on-surface-variant hover:bg-surface-container">
+          {hasCands ? '후보 하나 더 만들기' : '하나만 만들기(1~2분)'}
+        </button>
+      )}
 
       {progress && (
         <div className="space-y-1" role="status" aria-live="polite">
