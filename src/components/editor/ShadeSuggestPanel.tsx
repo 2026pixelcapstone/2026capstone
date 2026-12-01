@@ -231,7 +231,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
     }
     const pixelData = toLayerPixelData(overlay.canvas, snap.crop, snap.canvasW, snap.canvasH)
     if (!pixelData || !onAddLayer(snap.frameId, pixelData)) {
-      toast.error('명암을 요청한 프레임이 없어 추가할 수 없습니다.')
+      toast.error('명암을 요청한 프레임이 없거나 리소스 한도를 초과하였습니다.')
       return
     }
     toast.success(snap.frameId === frameId

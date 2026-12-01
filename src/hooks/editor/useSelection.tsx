@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasState, EditorToolId, Point } from "../../type/editor";
-import { getCacheKey } from "../../utils/editorUtils";
+import { getCacheKey, hasOpenEditorDialog } from "../../utils/editorUtils";
 import { canvasToPixelData, makeCanvas } from "../../utils/pixelOps";
 import { colorRegion } from "../../utils/pixelBrush";
 import { toast } from "../../store/toastStore";
@@ -18,7 +18,7 @@ interface UseSelection {
     selectionRef: React.RefObject<Selection | null>;
     ensureLayerCanvas: (cacheKey: string) => HTMLCanvasElement | null;
     commitLayerChanges: (frameId: string | null, layerId: string | null) => void;
-    addLayer: (frameId: string | null, init?: { name: string; pixelData: string }) => void;
+    addLayer: (frameId: string | null, init?: { name: string; pixelData: string }) => boolean;
     redrawLayer: (layerId: string) => void;
     importImageFile: (file: File) => void;
     gridSnap: boolean;
@@ -235,7 +235,7 @@ export function useSelection(p: UseSelection) {
         full.getContext('2d')!.drawImage(c.canvas, c.x, c.y);
         const pixelData = canvasToPixelData(full);
         if (!pixelData) { toast.info('복사한 영역이 비어 있어요.'); return true; }
-        p.addLayer(activeFrameId, { name: '붙여넣기', pixelData });
+        if (!p.addLayer(activeFrameId, { name: '붙여넣기', pixelData })) return true; // false(리소스 초과 등)일 때는 true 반환
         setSelection(rectSelection({ x: c.x, y: c.y }, { x: c.x + c.canvas.width - 1, y: c.y + c.canvas.height - 1 }, state.width, state.height));
         setActiveTool('move');
         return true;
@@ -257,7 +257,7 @@ export function useSelection(p: UseSelection) {
     // ── 단축키: Ctrl+A·D·C·X, Delete, Esc / 붙여넣기는 paste 이벤트(시스템 이미지 포함) ──
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (isTyping(e.target) || document.querySelector('[role=dialog]')) return;
+            if (isTyping(e.target) || hasOpenEditorDialog()) return;
             if (e.altKey) return;   // Ctrl+Alt+C(크기 조절) 등 다른 단축키와 겹치지 않게(PR-F)
             const mod = e.ctrlKey || e.metaKey;
             if (mod && e.shiftKey && e.code === 'KeyI') { e.preventDefault(); invert(); return; }   // 선택 반전
@@ -269,7 +269,7 @@ export function useSelection(p: UseSelection) {
             if (e.code === 'Escape' && selectionRef.current) { deselect(); }
         };
         const onPaste = (e: ClipboardEvent) => {
-            if (isTyping(e.target) || document.querySelector('[role=dialog]')) return;
+            if (isTyping(e.target) || hasOpenEditorDialog()) return;
             const file = [...(e.clipboardData?.files ?? [])].find(f => f.type.startsWith('image/'));
             if (file) { e.preventDefault(); p.importImageFile(file); return; }
             if (pasteInternal()) e.preventDefault();

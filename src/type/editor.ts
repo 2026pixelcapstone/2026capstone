@@ -1,4 +1,11 @@
-// ── 프로젝트 로드 타입(useEditorLoad 훅에서 쓰임) ──────────────────────────────────────────────
+// ── 에디터 UI (팝오버 좌표) ──────────────────────────────────────────────
+export interface PopoverPosition{
+  left: number;
+  top: number; 
+  arrow: number;
+}
+
+// ── 프로젝트 타입 ──────────────────────────────────────────────
 export interface LoadedEditorProject{
   projectId: number;
   title: string;
@@ -7,6 +14,23 @@ export interface LoadedEditorProject{
   frames: FrameData[];
   isPublic: boolean;
   palette: string[] | null;
+}
+
+/** 탭 전환 등으로 되살릴 프로젝트 정보 */
+export interface ProjectMeta {
+    projectId: number | null;
+    title: string;
+    isPublic: boolean;
+    resourceBaseLine: ProjectResources | null;
+}
+
+// 프로젝트 로드 시 기준점으로 삼을 리소스 사용량 포함 요소 
+export interface ProjectResources {
+    layerCount: number;
+    frameCount: number;
+    pixelCount: number;
+    maxLayerCount: number;
+    layerCountByFrameId: Record<string, number>;
 }
 
 // ── 상세 화면 타입 ──────────────────────────────────────────────
@@ -23,7 +47,7 @@ export interface LayerViewData{
   blendMode: string;
 }
 
-//  ── Canvas Object Type ──────────────────────────────────────────────
+//  ── Canvas Type ──────────────────────────────────────────────
 export interface AnimationTag {
     id: string;
     name: string;        // 예: "Walk", "Attack"
@@ -69,6 +93,12 @@ export interface CanvasSize{
 export interface SaveModelData{
     title: string;
     isPublic: boolean;
+}
+
+// 캔버스 좌표
+export interface Point {
+    x: number;
+    y: number;
 }
 
 // ── 번역(한글 | 영문) ──────────────────────────────────────────────
@@ -234,7 +264,4 @@ export type ColorToolId = 'color';
 // 도구 아이디를 하나로 묶은 타입 정의
 export type EditorToolId = DrawToolId | SelectToolId | ShapeToolId | ViewToolId | ColorToolId;
 
-export interface Point {
-    x: number;
-    y: number;
-}
+
