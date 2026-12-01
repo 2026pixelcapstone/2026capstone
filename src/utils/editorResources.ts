@@ -35,3 +35,15 @@ export function assertResources(next: ProjectResources, resourceBaseline?: Proje
     const error = resourceError(next, resourceBaseline);
     if (error) throw new Error(error);
 }
+
+// 이전 자동 저장에는 기준이 없을 수 있습니다. 기존 프로젝트의 기준을 모르면
+// 서버가 projectId로 조회한 저장 데이터와 비교하도록 맡깁니다.
+// 신규 저장(다른 이름으로 저장 포함)은 항상 절대 한도를 적용합니다.
+export function assertSaveResources(
+    next: ProjectResources,
+    projectId: number | null,
+    resourceBaseline: ProjectResources | null,
+) {
+    if (projectId !== null && resourceBaseline == null) return;
+    assertResources(next, projectId === null ? undefined : resourceBaseline ?? undefined);
+}

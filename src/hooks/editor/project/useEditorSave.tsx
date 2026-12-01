@@ -1,4 +1,4 @@
-import { assertResources, projectResources } from '../../../utils/editorResources';
+import { assertSaveResources, projectResources } from '../../../utils/editorResources';
 import { getCacheKey } from "../../../utils/editorUtils";
 import { compositeVisibleFrame } from "../../../utils/blendMode";
 import { CanvasSaveRequest, editorApi, FrameSaveRequest, LayerSaveRequest } from "../../../api/editorApi";
@@ -59,10 +59,7 @@ export const useEditorSave = ({
 
         try {
             const savedResources = projectResources(state);
-            const baseline = saveProjectOptions.projectId === null // projectId가 null이면 기준없이 검증
-                ? undefined
-                : saveProjectOptions.resourceBaseLine ?? undefined;
-            assertResources(savedResources, baseline); // 리소스 한도 초과 검증
+            assertSaveResources(savedResources, saveProjectOptions.projectId, saveProjectOptions.resourceBaseLine);
 
             const layerFormData = new FormData();
             const uploadedLayerKeys: string[] = [];

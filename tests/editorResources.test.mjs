@@ -12,7 +12,7 @@ const constantsUrl = moduleUrl(readFileSync(new URL('../src/constants/editor/edi
 const { MAX_PROJECT_PIXELS } = await import(constantsUrl);
 const source = readFileSync(new URL('../src/utils/editorResources.ts', import.meta.url), 'utf8')
     .replace("'../constants/editor/editor'", JSON.stringify(constantsUrl));
-const { resourceError, projectResources, assertResources } = await import(moduleUrl(source));
+const { resourceError, projectResources, assertResources, assertSaveResources } = await import(moduleUrl(source));
 const canvas = (width, height, counts) => ({ width, height, frames: counts.map((n, i) => ({
     id: `frame-${i}`, layers: Array.from({ length: n }, () => ({ isVisible: false, pixelData: '' }))
 })) });
@@ -82,4 +82,55 @@ test('assertResources throws only for rejected usage and enforces limits without
     assert.doesNotThrow(() => assertResources(oversized, oversized));
     assert.throws(() => assertResources(oversized, undefined), /프레임/);
     assert.doesNotThrow(() => assertResources(project(1, 1, [1])));
+});
+
+test('legacy recovery without a baseline defers existing-project validation to the server', () => {
+    const oversized = project(1, 1, Array(101).fill(1));
+    assert.doesNotThrow(() => assertSaveResources(oversized, 123, null));
+});
+
+test('new projects and save-as enforce absolute limits even with an oversized baseline', () => {
+    const oversized = project(1, 1, Array(101).fill(1));
+    assert.throws(() => assertSaveResources(oversized, null, null), /프레임/);
+    assert.throws(() => assertSaveResources(oversized, null, oversized), /프레임/);
+    assert.doesNotThrow(() => assertSaveResources(project(1, 1, [1]), null, null));
+});
+
+test('existing projects with a baseline still reject oversized growth', () => {
+    const baseline = project(1, 1, Array(101).fill(1));
+    assert.doesNotThrow(() => assertSaveResources(baseline, 123, baseline));
+    assert.throws(() => assertSaveResources(project(1, 1, Array(102).fill(1)), 123, baseline), /프레임/);
+});
+
+// 훅의 실제 히스토리 기록 함수를 가져와 React 렌더 없이 전송 검증을 확인한다.
+const tabsSource = readFileSync(new URL('../src/hooks/editor/project/useEditorTabs.tsx', import.meta.url), 'utf8');
+const tabsAst = ts.createSourceFile('useEditorTabs.tsx', tabsSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const pushHistoryDeclaration = tabsAst.statements.find(node =>
+    ts.isFunctionDeclaration(node) && node.name?.text === 'pushHistory');
+assert.ok(pushHistoryDeclaration);
+const { pushHistory } = await import(moduleUrl(`
+    import { MAX_HISTORY_SIZE } from ${JSON.stringify(constantsUrl)};
+    import { assertResources, projectResources } from ${JSON.stringify(moduleUrl(source))};
+    export ${pushHistoryDeclaration.getText(tabsAst)}
+`));
+
+test('tab transfer rejects excess layers, frames and pixels without changing history', () => {
+    for (const [before, next] of [
+        [canvas(1, 1, [20]), canvas(1, 1, [21])],
+        [canvas(1, 1, Array(100).fill(1)), canvas(1, 1, Array(101).fill(1))],
+        [canvas(1024, 1024, [16]), canvas(1024, 1024, [16, 1])],
+    ]) {
+        const history = { past: [], present: before, future: [before] };
+        const snapshot = structuredClone(history);
+        assert.throws(() => pushHistory(history, next));
+        assert.deepEqual(history, snapshot);
+    }
+});
+
+test('tab transfer records an allowed addition and clears redo without mutating the source', () => {
+    const before = canvas(1, 1, [19]);
+    const next = canvas(1, 1, [20]);
+    const history = { past: [], present: before, future: [before] };
+    assert.deepEqual(pushHistory(history, next), { past: [before], present: next, future: [] });
+    assert.deepEqual(history, { past: [], present: before, future: [before] });
 });

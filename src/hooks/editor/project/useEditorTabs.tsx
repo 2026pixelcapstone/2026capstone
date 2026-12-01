@@ -11,6 +11,7 @@ import type { HistoryState } from '../useHistory';
 import type { ProjectMeta } from '../../../type/editor';
 import { createInitialCanvasData, DEFAULT_PROJECT_TITLE, MAX_HISTORY_SIZE, PALETTE_COLORS } from '../../../constants/editor/editor';
 import { toast } from '../../../store/toastStore';
+import { assertResources, projectResources } from '../../../utils/editorResources';
 
 export const MAX_TABS = 8;
 
@@ -99,6 +100,7 @@ async function fitPixelData(pixelData: string, from: { width: number; height: nu
 }
 
 function pushHistory(h: HistoryState, next: CanvasState): HistoryState {
+    assertResources(projectResources(next), projectResources(h.present)); // 리소스 한도 검사
     const past = [...h.past, h.present];
     return { past: past.length > MAX_HISTORY_SIZE ? past.slice(1) : past, present: next, future: [] };
 }
@@ -252,21 +254,21 @@ export function useEditorTabs(live: Live, apply: Apply) {
         const src = liveRef.current.getHistory().present;
         const frame = src.frames.find(f => f.id === liveRef.current.activeFrameId) ?? src.frames[0];
         const layer = frame?.layers.find(l => l.id === liveRef.current.activeLayerId) ?? frame?.layers[0];
-        const target0 = tabsRef.current.find(t => t.key === targetKey);
-        if (!frame || !layer || !target0 || targetKey === activeKeyRef.current) return;
-        const to = { width: target0.history.present.width, height: target0.history.present.height };
+        const initialTarget = tabsRef.current.find(t => t.key === targetKey);
+        if (!frame || !layer || !initialTarget || targetKey === activeKeyRef.current) return;
+        const targetSize = { width: initialTarget.history.present.width, height: initialTarget.history.present.height };
 
         const copyLayer = async (l: LayerData, order: number): Promise<LayerData> => ({
             ...l, id: shortId('layer'), layerOrder: order, isLocked: false,
-            pixelData: await fitPixelData(l.pixelData, src, to),
+            pixelData: await fitPixelData(l.pixelData, src, targetSize),
         });
-        let built: (cur: EditorTab) => EditorTab;
-        try {
+        let buildUpdatedTab: (cur: EditorTab) => EditorTab;
+        try { 
             if (what === 'layer') {
-                const tf = target0.history.present.frames.find(f => f.id === target0.activeFrameId) ?? target0.history.present.frames[0];
+                const tf = initialTarget.history.present.frames.find(f => f.id === initialTarget.activeFrameId) ?? initialTarget.history.present.frames[0];
                 const nl = await copyLayer(layer, tf.layers.length);
                 nl.name = `${layer.name} (보냄)`;
-                built = cur => {
+                buildUpdatedTab = cur => {
                     const p = cur.history.present;
                     const fid = p.frames.some(f => f.id === tf.id) ? tf.id : p.frames[0].id;
                     const next = { ...p, frames: p.frames.map(f => f.id !== fid ? f : { ...f, layers: [...f.layers, { ...nl, layerOrder: f.layers.length }] }) };
@@ -275,7 +277,7 @@ export function useEditorTabs(live: Live, apply: Apply) {
             } else {
                 const layers = await Promise.all(frame.layers.map((l, i) => copyLayer(l, i)));
                 const nf: FrameData = { id: shortId('frame'), duration: frame.duration, layers };
-                built = cur => {
+                buildUpdatedTab = cur => {
                     const p = cur.history.present;
                     const next = { ...p, frames: [...p.frames, { ...nf, frameOrder: p.frames.length }] };
                     return { ...cur, history: pushHistory(cur.history, next), unsaved: true, activeFrameId: nf.id, activeLayerId: layers[0]?.id ?? null };
@@ -290,8 +292,20 @@ export function useEditorTabs(live: Live, apply: Apply) {
             toast.info('보내는 사이 탭이 바뀌어 취소했어요. 다시 해 주세요.');
             return;
         }
-        setTabs(prev => prev.map(t => (t.key === targetKey ? built(t) : t)));
-        toast.success(`'${target0.meta.title}' 탭으로 ${what === 'layer' ? '레이어' : '프레임'}를 보냈어요.`);
+        // 이미지를 복사하는 await 동안 탭이 변경될 수 있기 때문에 최신 targetKey 사용
+        // 검증과 오류 처리를 먼저 끝낸 뒤에 탭을 업데이트하도록 함
+        const latestTarget = tabsRef.current.find(t => t.key === targetKey)!;
+        let updated: EditorTab;
+        try {
+            updated = buildUpdatedTab(latestTarget);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : '탭으로 보내지 못했어요.');
+            return;
+        }
+        const list = tabsRef.current.map(t => t.key === targetKey ? updated : t); // 최신 targetKey를 가진 탭만 업데이트
+        tabsRef.current = list;
+        setTabs(list);
+        toast.success(`'${latestTarget.meta.title}' 탭으로 ${what === 'layer' ? '레이어' : '프레임'}를 보냈어요.`);
     }, []);
 
     /** 복구한 탭들을 뒤에 붙임(지금 탭은 그대로) — 넘치는 것은 버림. 붙인 개수 */

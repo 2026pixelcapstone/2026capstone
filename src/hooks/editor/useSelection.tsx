@@ -18,7 +18,7 @@ interface UseSelection {
     selectionRef: React.RefObject<Selection | null>;
     ensureLayerCanvas: (cacheKey: string) => HTMLCanvasElement | null;
     commitLayerChanges: (frameId: string | null, layerId: string | null) => void;
-    addLayer: (frameId: string | null, init?: { name: string; pixelData: string }) => void;
+    addLayer: (frameId: string | null, init?: { name: string; pixelData: string }) => boolean;
     redrawLayer: (layerId: string) => void;
     importImageFile: (file: File) => void;
     gridSnap: boolean;
@@ -235,7 +235,7 @@ export function useSelection(p: UseSelection) {
         full.getContext('2d')!.drawImage(c.canvas, c.x, c.y);
         const pixelData = canvasToPixelData(full);
         if (!pixelData) { toast.info('복사한 영역이 비어 있어요.'); return true; }
-        p.addLayer(activeFrameId, { name: '붙여넣기', pixelData });
+        if (!p.addLayer(activeFrameId, { name: '붙여넣기', pixelData })) return true; // false(리소스 초과 등)일 때는 true 반환
         setSelection(rectSelection({ x: c.x, y: c.y }, { x: c.x + c.canvas.width - 1, y: c.y + c.canvas.height - 1 }, state.width, state.height));
         setActiveTool('move');
         return true;
