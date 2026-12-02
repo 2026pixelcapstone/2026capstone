@@ -21,16 +21,10 @@ const AdminLayout = () => {
                 
                 <nav className="flex-1 space-y-6 overflow-y-auto">
                     <Link to="/admin" className="block font-semibold hover:text-blue-300 transition-colors">📊 종합 대시보드</Link>
-                    <Link to="/admin/users" className="block hover:text-blue-300 transition-colors">👤 사용자 및 권한 관리</Link>
-                    <Link to="/admin/reports" className="block hover:text-blue-300 transition-colors">🚨 신고 & 제재 센터</Link>
-                    <Link to="/admin/contents" className="block hover:text-blue-300 transition-colors">🖼️ 콘텐츠 관리</Link>
-                    <Link to="/admin/palettes" className="block hover:text-blue-300 transition-colors">🎨 팔레트 관리</Link>
-                    <Link to="/admin/collaboration" className="block hover:text-blue-300 transition-colors">🤝 협업 및 팀 관리</Link>
-                    <Link to="/admin/commissions" className="block hover:text-blue-300 transition-colors">💼 커미션 진행 및 관리</Link>
-                    <Link to="/admin/commerce" className="block hover:text-blue-300 transition-colors">💰 커머스 및 정산 관리</Link>
-                    <Link to="/admin/audit-logs" className="block hover:text-blue-300 transition-colors">📜 관리자 활동 로그</Link>
-                    <Link to="/admin/tech-settings" className="block hover:text-blue-300 transition-colors">⚙️ 에디터 및 기술 관리</Link>
-                    <Link to="/admin/system" className="block hover:text-blue-300 transition-colors">🌐 시스템 및 알림 관리</Link>
+                    <Link to="/admin/challenge-topics" className="block hover:text-blue-300 transition-colors">🏆 챌린지 주제 관리</Link>
+                    <Link to="/admin/canvas" className="block hover:text-blue-300 transition-colors">🧩 공동 캔버스 관리</Link>
+                    {/* (12-02) 아래는 아직 API 없이 시안 데이터만 있는 화면이라 메뉴에서 숨김(파일·경로는 그대로 둠):
+                        사용자·신고·콘텐츠·팔레트·협업·커미션·정산·활동 로그·기술 설정·시스템 */}
                 </nav>
 
                 <div className="mt-auto pt-10">
@@ -51,15 +45,6 @@ const AdminLayout = () => {
                     </div>
 
                     <div className="flex items-center gap-8">
-                        {/* 상태 표시줄 */}
-                        <div className="hidden md:flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 rounded-lg text-sm font-bold border border-green-200">
-                            <span className="relative flex h-3 w-3">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
-                            </span>
-                            서버 상태 정상
-                        </div>
-
                         {/* 프로필 섹션 */}
                         <div className="flex items-center gap-4 pl-8 border-l-2 border-gray-100">
                             <div className="text-right">
