@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { UserProfileResponse } from '../../api/userApi'
+import ProfileBanner from './ProfileBanner'
 
 interface ProfileHeaderProps {
   /** 아직 로드 전이면 null — 자리표시('...')로 그림 */
-  profile: Pick<UserProfileResponse, 'nickname' | 'role' | 'profileImageUrl' | 'bio' | 'websiteUrl'> | null
+  profile: Pick<UserProfileResponse, 'nickname' | 'role' | 'profileImageUrl' | 'bannerUrl' | 'bio' | 'websiteUrl'> | null
   /** 닉네임 아래 한 줄(이메일·가입일 등) */
   subline: ReactNode
   /** 오른쪽 버튼 영역(마이페이지=새 작품·편집 / 프로필=팔로우·차단) */
@@ -15,16 +16,18 @@ interface ProfileHeaderProps {
 export default function ProfileHeader({ profile, subline, actions, stats }: ProfileHeaderProps) {
   return (
     <>
-      {/* 커버 배너 */}
-      <div className="relative h-44 overflow-hidden"
-        style={{ background: 'linear-gradient(90deg,color-mix(in srgb, var(--color-primary) 80%, transparent),var(--color-primary),var(--color-secondary))' }}>
-        <div className="absolute inset-0 opacity-20" style={{
-          backgroundImage: [
-            'repeating-linear-gradient(0deg,transparent,transparent 20px,rgba(255,255,255,0.2) 20px,rgba(255,255,255,0.2) 21px)',
-            'repeating-linear-gradient(90deg,transparent,transparent 20px,rgba(255,255,255,0.2) 20px,rgba(255,255,255,0.2) 21px)',
-          ].join(','),
-        }} />
-      </div>
+      {/* 커버 배너 — 작가가 올린 배너, 없으면 기본 격자 배경 */}
+      <ProfileBanner className="h-44" bannerUrl={profile?.bannerUrl}
+        fallbackBackground="linear-gradient(90deg,color-mix(in srgb, var(--color-primary) 80%, transparent),var(--color-primary),var(--color-secondary))">
+        {!profile?.bannerUrl && (
+          <div className="absolute inset-0 opacity-20" style={{
+            backgroundImage: [
+              'repeating-linear-gradient(0deg,transparent,transparent 20px,rgba(255,255,255,0.2) 20px,rgba(255,255,255,0.2) 21px)',
+              'repeating-linear-gradient(90deg,transparent,transparent 20px,rgba(255,255,255,0.2) 20px,rgba(255,255,255,0.2) 21px)',
+            ].join(','),
+          }} />
+        )}
+      </ProfileBanner>
 
       {/* 프로필 인포 바 */}
       <div className="border-b" style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
@@ -36,7 +39,7 @@ export default function ProfileHeader({ profile, subline, actions, stats }: Prof
                 <div className="w-20 h-20 rounded-2xl flex items-center justify-center font-bold text-2xl border-4 shadow-xl overflow-hidden"
                   style={{ borderColor: 'var(--color-background)' }}>
                   {profile?.profileImageUrl
-                    ? <img src={profile.profileImageUrl} alt={profile.nickname} className="w-full h-full object-cover" />
+                    ? <img src={profile.profileImageUrl} alt={profile.nickname} className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
                     : (
                       <div className="w-full h-full flex items-center justify-center font-bold text-2xl"
                         style={{ background: 'linear-gradient(135deg,var(--color-primary),var(--color-secondary))', color: '#fff' }}>

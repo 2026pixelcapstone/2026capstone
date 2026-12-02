@@ -8,6 +8,7 @@ import { getErrorMessage, getErrorStatus } from '../lib/errorUtils'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import ArtistTrustSignal, { MIN_REVIEWS } from '../components/ArtistTrustSignal'
 import StarRating from '../components/StarRating'
+import ProfileBanner from '../components/profile/ProfileBanner'
 
 const SERVICE_CATEGORIES = ['캐릭터', '배경/환경', '애니메이션', '게임 에셋', '초상화', '기타']
 
@@ -340,18 +341,22 @@ export default function ArtistServiceDetailPage() {
 
             {/* 작가 프로필 카드 */}
             <div className="rounded-2xl overflow-hidden border" style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
-              {/* 배너 */}
-              <div className="h-32 flex items-center justify-center" style={{ background: gradient }}>
-                {service.artistProfileImageUrl ? (
-                  <img src={service.artistProfileImageUrl} alt={service.artistNickname ?? ''}
-                    className="w-20 h-20 rounded-2xl object-cover border-2 border-white/20" />
-                ) : (
-                  <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-bold"
-                    style={{ background: 'rgba(255,255,255,0.15)', color: '#fff' }}>
-                    {(service.artistNickname ?? '?')[0].toUpperCase()}
-                  </div>
-                )}
-              </div>
+              {/* 배너 — 작가 프로필 배너, 없으면 포트폴리오 첫 작품을 흐리게, 그것도 없으면 그라데이션 */}
+              <ProfileBanner className="h-40" bannerUrl={service.artistBannerUrl}
+                fallbackArtUrl={portfolio[0]?.thumbnailUrl} fallbackBackground={gradient}>
+                <div className="absolute left-5 bottom-4">
+                  {service.artistProfileImageUrl ? (
+                    <img src={service.artistProfileImageUrl} alt={service.artistNickname ?? ''}
+                      className="w-20 h-20 rounded-2xl object-cover border-4 shadow-xl"
+                      style={{ imageRendering: 'pixelated', borderColor: 'var(--color-surface)' }} />
+                  ) : (
+                    <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-bold border-4 shadow-xl"
+                      style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', borderColor: 'var(--color-surface)' }}>
+                      {(service.artistNickname ?? '?')[0].toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              </ProfileBanner>
               <div className="p-5 flex items-center justify-between">
                 <div>
                   <Link to={`/profile/${service.artistNickname}`}

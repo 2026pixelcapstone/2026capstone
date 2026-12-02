@@ -63,7 +63,9 @@ export default function MyPage() {
   const [editForm, setEditForm] = useState<ProfileUpdateRequest>({})
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [editError, setEditError] = useState('')
-  const [imageBusy, setImageBusy] = useState(false)   // 사진 자르는 중·업로드 중
+  const [avatarBusy, setAvatarBusy] = useState(false)   // 사진 자르는 중·업로드 중
+  const [bannerBusy, setBannerBusy] = useState(false)   // 배너 자르는 중·업로드 중
+  const imageBusy = avatarBusy || bannerBusy
   const editModalRef = useRef<HTMLDivElement>(null)
 
   // 모든 닫기 경로(X·취소·배경·ESC)가 여기로 — 저장 요청 중·사진 작업 중에는 닫지 않음
@@ -454,7 +456,17 @@ export default function MyPage() {
                 imageUrl={profile?.profileImageUrl ?? null}
                 nickname={profile?.nickname ?? ''}
                 onChanged={handleImageChanged}
-                onBusyChange={setImageBusy}
+                onBusyChange={setAvatarBusy}
+              />
+            </div>
+
+            <div className="mb-5">
+              <ProfileImageField
+                kind="banner"
+                imageUrl={profile?.bannerUrl ?? null}
+                nickname={profile?.nickname ?? ''}
+                onChanged={handleImageChanged}
+                onBusyChange={setBannerBusy}
               />
             </div>
 
