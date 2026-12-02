@@ -15,6 +15,7 @@ import MainLeftRail from '../components/main/MainLeftRail'
 import type { SalesReportState } from '../components/main/MySalesReport'
 import MainRightRail from '../components/main/MainRightRail'
 import MainChallengeHero from '../components/main/MainChallengeHero'
+import MainAiIntro from '../components/main/MainAiIntro'
 import { SectionHeader, SkeletonCard, WorkTile, gradientOf } from '../components/main/MainShared'
 
 function formatServicePrice(s: ArtistServiceSummary) {
@@ -186,6 +187,12 @@ export default function MainPage() {
 
               <MainChallengeHero waiting={showSkeleton} isVisible={notBlockedPost} />
             </section>
+
+            {/* AI 도우미 소개(카드 → 에디터가 그 기능의 AI 패널을 연 채로) */}
+            <MainAiIntro gateProps={gateProps} onOpen={(tool) => {
+              const to = `/editor?ai=${tool}`
+              guard(() => navigate(isLoggedIn ? to : '/login', isLoggedIn ? undefined : { state: { from: to } }))()
+            }} />
 
             {/* 팔로우한 작가의 새 작품(로그인) */}
             {isLoggedIn && followingLoaded && (
