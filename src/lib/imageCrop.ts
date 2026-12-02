@@ -9,6 +9,8 @@ export interface PixelArea {
 /** 프로필 사진으로 허용하는 형식(서버와 동일) */
 export const PROFILE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 export const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+/** 프로필 배너 최대 크기(서버와 동일) */
+export const MAX_BANNER_BYTES = 5 * 1024 * 1024
 
 /** 움직일 수 있는 형식 — 잘라내면 첫 장면만 남음 */
 export const isPossiblyAnimated = (type: string) => type === 'image/gif' || type === 'image/webp'

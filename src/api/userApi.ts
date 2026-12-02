@@ -8,6 +8,8 @@ export interface UserProfileResponse {
   nickname: string
   bio: string | null
   profileImageUrl: string | null
+  /** 프로필 배너(작가가 올린 넓은 그림) — 없으면 null, 화면이 기본 배경을 씀 */
+  bannerUrl: string | null
   websiteUrl: string | null
   followerCount: number
   followingCount: number
@@ -76,6 +78,17 @@ export const userApi = {
   // 프로필 사진 제거(기본 아바타로)
   removeProfileImage: () =>
     api.delete<{ success: boolean; data: UserProfileResponse }>('/api/users/me/profile-image'),
+
+  // 프로필 배너 업로드/교체 — PNG·JPEG·GIF·WebP, 최대 5MB(서버 검증). 저장 경로는 서버가 정함
+  uploadBanner: (image: Blob, filename: string) => {
+    const form = new FormData()
+    form.append('file', image, filename)
+    return api.post<{ success: boolean; data: UserProfileResponse }>('/api/users/me/banner-image', form)
+  },
+
+  // 프로필 배너 제거(기본 배경으로)
+  removeBanner: () =>
+    api.delete<{ success: boolean; data: UserProfileResponse }>('/api/users/me/banner-image'),
 
   // 특정 유저 프로필 조회 (userId)
   getUser: (userId: number) =>

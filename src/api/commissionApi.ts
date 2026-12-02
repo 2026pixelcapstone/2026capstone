@@ -140,6 +140,8 @@ export interface ArtistServiceSummary {
 
 export interface ArtistServiceResponse extends ArtistServiceSummary {
   description: string | null
+  /** 작가 프로필 배너(없으면 null — 화면이 포트폴리오 그림·기본 배경으로 대신함) */
+  artistBannerUrl: string | null
   updatedAt: string
 }
 
