@@ -81,7 +81,8 @@ export function LeftToolBarOptionBar({
     const o = toolOptions, s = setToolOptions;
     const toolName = [...DRAW_TOOLS, ...SELECT_TOOLS, ...SHAPE_TOOLS, ...VIEW_TOOLS].find(t => t.id === activeTool)?.label;
     return(
-        <div className="flex items-center h-10 px-4 border-b gap-5 text-sm overflow-x-auto whitespace-nowrap"
+        // (12-03) 좁은 화면에서 옵션이 오른쪽으로 잘려 안 보이던 것 → 두 줄까지 감싸기(넓으면 그대로 한 줄)
+        <div className="flex flex-wrap items-center min-h-10 py-1.5 px-4 border-b gap-x-5 gap-y-1.5 text-sm whitespace-nowrap flex-shrink-0"
             style={{borderColor: 'var(--color-outline)', background: 'var(--color-surface-container-low)'}}
         >
             {/* 지금 도구 이름(PR-F) — 왼쪽 도구 모음은 아이콘뿐이라 */}
