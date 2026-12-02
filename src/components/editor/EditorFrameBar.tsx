@@ -1,9 +1,15 @@
 import { AnimationTag, FrameData} from "../../type/editor";
-import { Dispatch, DragEvent, SetStateAction, useRef, useState} from "react";
+import { Dispatch, DragEvent, SetStateAction, useMemo, useRef, useState} from "react";
 import { FrameDetailView } from "./FrameDetailView";
 import { sortFrameGroups } from "../../utils/editor/sortFrameGroups";
+import { Pin, PinOff } from "lucide-react";
 
 interface FrameProps{
+    displayedFrames: { frame: FrameData; index: number }[];
+    groupByTag: boolean;
+    setGroupByTag: Dispatch<SetStateAction<boolean>>;
+    pinnedTagIds: string[];
+    setPinnedTagIds: Dispatch<SetStateAction<string[]>>;
     showFramePanel: boolean;
     activeFrameId: string | null;
     frames: FrameData[];
@@ -23,6 +29,11 @@ interface FrameProps{
 }
 
 export function EditorFrameBar({
+    displayedFrames,
+    groupByTag,
+    setGroupByTag,
+    pinnedTagIds,
+    setPinnedTagIds,
     showFramePanel,
     activeFrameId,
     frames,
@@ -44,12 +55,31 @@ export function EditorFrameBar({
     const [modalPos, setModalPos] = useState({ top: 0, left: 0 });
     const [detailFrameId, setDetailFrameId] = useState<string | null>(null);
     const frameListRef = useRef<HTMLDivElement>(null);
-    const [groupByTag, setGroupByTag] = useState(false);
-    const [pinnedTagIds, setPinnedTagIds] = useState<string[]>([]);
+    const [draggedFrameId, setDraggedFrameId] = useState<string | null>(null);
+    const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+    const clearDragPreview = () => {
+        setDraggedFrameId(null);
+        setDropTargetId(null);
+    };
+    const dropPreview = useMemo(() => {
+        const sourceIndex = frames.findIndex(frame => frame.id === draggedFrameId);
+        const targetIndex = frames.findIndex(frame => frame.id === dropTargetId);
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return null;
+
+        // 실제 드롭과 동일하게 이동한 뒤 정렬하여 최종 표시 위치를 예측합니다.
+        const nextFrames = [...frames];
+        const [movedFrame] = nextFrames.splice(sourceIndex, 1);
+        nextFrames.splice(targetIndex, 0, movedFrame);
+        const sorted = sortFrameGroups(nextFrames, (animationTags ?? []).map(tag => tag.id), pinnedTagIds, groupByTag);
+        if (sorted.every(({ frame }, index) => frame.id === displayedFrames[index]?.frame.id)) return null;
+        const position = sorted.findIndex(({ frame }) => frame.id === draggedFrameId);
+        const next = sorted[position + 1]?.frame;
+        const previous = sorted[position - 1]?.frame;
+        return next ? { frameId: next.id, edge: 'before' } : previous ? { frameId: previous.id, edge: 'after' } : null;
+    }, [frames, animationTags, pinnedTagIds, groupByTag, displayedFrames, draggedFrameId, dropTargetId]);
+
     const activeTag = animationTags?.find(tag => tag.id === frames.find(frame => frame.id === activeFrameId)?.tagId);
     const isActiveTagPinned = !!activeTag && pinnedTagIds.includes(activeTag.id);
-    // 
-    const displayedFrames = sortFrameGroups(frames, (animationTags ?? []).map(tag => tag.id), pinnedTagIds, groupByTag);
 
     const toggleActiveTagPin = () => {
         if (!activeTag) return;
@@ -84,20 +114,24 @@ export function EditorFrameBar({
                 transition: 'width 200ms cubic-bezier(0.22, 1, 0.36, 1)'
             }}>
             {/* 토글 버튼 */}
+            <div className="flex h-10 shrink-0 items-center min-w-0 overflow-hidden"
+                style={{ color: showFramePanel ? 'var(--color-primary)' : 'var(--color-on-surface-variant)' }}>
             <button 
+                type="button"
                 onClick={() => {
                     setDetailFrameId(null);
                     setShowFramePanel(v => !v);
                 }}
                 aria-expanded={showFramePanel}
-                className="w-full h-9 flex items-center min-w-0 overflow-hidden flex-shrink-0 transition-colors hover:bg-surface-container"
-                style={{ color: showFramePanel ? 'var(--color-primary)' : 'var(--color-on-surface-variant)' }}
+                aria-label="프레임 패널 접기 / 펼치기"
+                className="w-9 h-10 flex items-center justify-center flex-shrink-0 transition-colors hover:bg-surface-container"
                 title="프레임 패널 접기 / 펼치기">
                 <span className="material-symbols-outlined text-xl w-9 flex-shrink-0">animation</span>
-                {showFramePanel && 
-                    <span className="min-w-0 truncate pr-2 text-xs font-bold" title={`프레임 ${frames.length}개`}>프레임 {frames.length}개</span>
-                }
             </button>
+                {showFramePanel && 
+                    <span className="ml-2 min-w-0 truncate pr-2 text-xs font-bold" style={{ color: 'var(--color-on-surface-variant)' }} title={`프레임 ${frames.length}개`}>프레임 {frames.length}개</span>
+                }
+            </div>
 
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden"
                 inert={!showFramePanel}
@@ -116,8 +150,8 @@ export function EditorFrameBar({
                         }}
                         aria-pressed={groupByTag}
                         title={groupByTag ? '태그 정렬 해제' : '태그별 정렬: 첫 등장 순서, 미지정은 마지막'}
-                        className="flex flex-1 min-w-0 items-center gap-1 rounded px-1 py-1 text-xs hover:bg-surface-container"
-                        style={{ color: groupByTag ? 'var(--color-primary)' : undefined }}>
+                        className="flex h-7 flex-1 min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 text-xs transition-colors hover:bg-surface-container-high"
+                        style={{ borderColor: 'var(--color-outline)', backgroundColor: groupByTag ? 'var(--color-surface-container)' : 'var(--color-surface-container-low)', color: groupByTag ? 'var(--color-primary)' : undefined }}>
                         <span className="material-symbols-outlined text-base flex-shrink-0">sort</span>
                         <span className="truncate">태그 정렬</span>
                     </button>
@@ -127,16 +161,21 @@ export function EditorFrameBar({
                         disabled={!activeTag} aria-pressed={isActiveTagPinned}
                         aria-label={activeTag ? `${activeTag.name} 태그 ${isActiveTagPinned ? '고정 해제' : '고정'}` : '태그가 있는 프레임을 선택하세요'}
                         title={activeTag ? `${activeTag.name} 태그 ${isActiveTagPinned ? '고정 해제' : '상단 고정'}` : '태그가 있는 프레임을 선택하세요'}
-                        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border transition-colors hover:bg-surface-container-high disabled:opacity-40 disabled:cursor-not-allowed"
                         style={{ color: isActiveTagPinned ? 'var(--color-primary)' : undefined,
-                            background: isActiveTagPinned ? 'var(--color-surface-container-low)' : undefined }}>
-                        <span className="material-symbols-outlined text-base">{isActiveTagPinned ? 'keep' : 'keep_off'}</span>
+                            borderColor: 'var(--color-outline)',
+                            backgroundColor: isActiveTagPinned ? 'var(--color-surface-container)' : 'var(--color-surface-container-low)' }}>
+                        {isActiveTagPinned ? <Pin size={16} aria-hidden="true" /> : <PinOff size={16} aria-hidden="true" />}
                     </button>
                 </div>
 
                 {/* 프레임 목록 */}
-                <div ref={frameListRef} className="flex-1 overflow-y-auto p-2 space-y-1.5">
-                    {displayedFrames.map(({ frame, index }) => {
+                <div ref={frameListRef} className="flex-1 overflow-y-auto p-2 space-y-1.5"
+                    onDragLeave={e => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTargetId(null);
+                    }}
+                    onDrop={clearDragPreview}>
+                    {displayedFrames.map(({ frame, index }, displayIndex) => {
                         const isActive = frame.id === activeFrameId;
 
                         // 현재 프레임의 tagId와 일치하는 태그 정보를 찾습니다.
@@ -145,23 +184,82 @@ export function EditorFrameBar({
                         <div
                             key = {frame.id}
                             draggable
-                            onClick={() => handleSelectFrame(frame.id)} // 프레임 선택 기능
-                            onDragStart={(e) => handleFrameDragStart(e, index)} // 드래그 시작
-                            onDragOver={(e) => handleDragOver(e)} // 드래그 오버 허용
-                            onDrop={(e) => handleFrameDrop(e, index)} // 드롭
-                            className='relative group rounded-lg border-2 p-1 cursor-pointer'
+                            tabIndex={isActive || (!activeFrameId && displayIndex === 0) ? 0 : -1}
+                            aria-label={`프레임 ${index + 1}`}
+                            aria-current={isActive ? 'true' : undefined}
+                            data-frame-id={frame.id}
+                            onClick={(e) => {
+                                e.currentTarget.focus({ preventScroll: true });
+                                handleSelectFrame(frame.id);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing) return;
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleSelectFrame(frame.id);
+                                    return;
+                                }
+                                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const next = displayedFrames[displayIndex + (e.key === 'ArrowDown' ? 1 : -1)];
+                                if (!next) return;
+                                setDetailFrameId(null);
+                                handleSelectFrame(next.frame.id);
+                                const nextElement = Array.from(frameListRef.current?.querySelectorAll<HTMLElement>('[data-frame-id]') ?? [])
+                                    .find(element => element.dataset.frameId === next.frame.id);
+                                nextElement?.focus({ preventScroll: true });
+                                nextElement?.scrollIntoView({ block: 'nearest' });
+                            }}
+                            onDragStart={(e) => {
+                                handleFrameDragStart(e, index);
+                                setDraggedFrameId(frame.id);
+                                setDropTargetId(null);
+                                setDetailFrameId(null);
+                            }}
+                            onDragEnd={clearDragPreview}
+                            onDragOver={(e) => {
+                                handleDragOver(e);
+                                if (draggedFrameId) {
+                                    e.dataTransfer.dropEffect = 'move';
+                                    setDropTargetId(frame.id);
+                                }
+                            }}
+                            onDrop={(e) => {
+                                handleFrameDrop(e, index);
+                                clearDragPreview();
+                            }}
+                            className='relative group rounded-lg border-2 p-1 cursor-pointer outline-none'
                             style={{
+                            opacity: draggedFrameId === frame.id ? 0.45 : 1,
                             borderColor: isActive ? 'var(--color-primary)' : 'var(--color-outline)',
                             background: isActive ? 'var(--color-surface-container-low)' : 'transparent'
                             }}>
 
+                            {dropPreview?.frameId === frame.id && (
+                                <div
+                                    role="status"
+                                    className="absolute inset-x-0 z-30 pointer-events-none border-t-[3px]"
+                                    style={{
+                                        borderColor: 'var(--color-primary)',
+                                        ...(dropPreview.edge === 'before' ? { top: -5 } : { bottom: -5 }),
+                                    }}
+                                >
+                                    <span className="absolute right-0 -translate-y-1/2 rounded px-1.5 py-0.5 text-[10px] font-bold shadow"
+                                        style={{ background: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
+                                        여기로 이동
+                                    </span>
+                                </div>
+                            )}
+
                             {/* 태그 라벨 (좌측 상단, Hover 시 표출) */}
                             {currentTag && (
                                 <div
-                                    className="absolute top-1 left-1 z-10 max-w-[calc(100%-2rem)] truncate px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow-sm pointer-events-none"
+                                    className="absolute top-1 left-1 z-10 flex items-center gap-0.5 max-w-[calc(100%-2rem)] px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow-sm pointer-events-none"
                                     style={{ backgroundColor: currentTag.color }}
                                 >
-                                    {pinnedTagIds.includes(currentTag.id) ? '📌 ' : ''}{currentTag.name}
+                                    {pinnedTagIds.includes(currentTag.id) && <Pin size={11} color="#FFFFFF" className="shrink-0" aria-hidden="true" />}
+                                    <span className="truncate">{currentTag.name}</span>
                                 </div>
                             )}
                             <button onClick={(e) => {

@@ -52,6 +52,7 @@ import { useAnimation } from '../hooks/editor/useAnimation'
 import { useEditorExport } from '../hooks/editor/useEditorExport'
 import { useEditorImport } from '../hooks/editor/useEditorImport'
 import { EditorToolBar } from '../components/editor/EditorToolBar'
+import { sortFrameGroups } from '../utils/editor/sortFrameGroups';
 import { EditorFrameBar } from '../components/editor/EditorFrameBar'
 import { EditorCanvas } from '../components/editor/EditorCanvas'
 import { AnimationPreview } from '../components/editor/AnimationPreview'
@@ -147,6 +148,17 @@ export default function EditorPage() {
 
   // ── useHistory 훅 ──────────────
   const {state, setWithHistory, setWithoutHistory, undo, redo, reset, getSnapshot, restore, canUndo, canRedo} = useHistory(initialCanvasData);
+
+  // 프레임 목록과 애니메이션이 동일한 정렬 순서를 공유합니다.
+  const [groupByTag, setGroupByTag] = useState(false);
+  const [pinnedTagIds, setPinnedTagIds] = useState<string[]>([]);
+  const displayedFrames = useMemo(() => sortFrameGroups(
+    state.frames,
+    (state.animationTags ?? []).map(tag => tag.id),
+    pinnedTagIds,
+    groupByTag,
+  ), [state.frames, state.animationTags, pinnedTagIds, groupByTag]);
+  const playbackFrames = useMemo(() => displayedFrames.map(({ frame }) => frame), [displayedFrames]);
 
   // ── useAnimation 훅 ──────────────
   const {activeAnimId, isPlaying, fps, defaultDuration, setActiveAnimId, setIsPlaying, setFps, 
@@ -1269,6 +1281,11 @@ export default function EditorPage() {
 
          {/* ── 프레임 패널 ── */}
           <EditorFrameBar
+            displayedFrames={displayedFrames}
+            groupByTag={groupByTag}
+            setGroupByTag={setGroupByTag}
+            pinnedTagIds={pinnedTagIds}
+            setPinnedTagIds={setPinnedTagIds}
             showFramePanel = {showFramePanel}
             activeFrameId = {activeFrameId}
             frames = {state.frames}
@@ -1415,7 +1432,7 @@ export default function EditorPage() {
                   setFps={setFps}
                   setActiveAnimId={setActiveAnimId}
                   isPlaying = {isPlaying}
-                  frames = {state.frames}
+                  frames = {playbackFrames}
                   animationTags={state.animationTags ?? null}
                   setIsPlaying = {setIsPlaying}
                   updateAllAnimDurations={updateAllAnimDurations}

@@ -54,9 +54,9 @@ export function EditorRightSideBar({
     };
 
     return(
-        <div className="w-15 flex flex-col flex-shrink-0 border-l items-center py-2 space-y-3"
+        <div className="w-15 flex flex-col flex-shrink-0 border-l items-center pb-2 space-y-3"
             style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
-            
+            <div className="flex h-10 w-full shrink-0 items-center justify-center">
             <button 
                 onClick={() => {
                     setActiveRightTab('main');
@@ -71,6 +71,7 @@ export function EditorRightSideBar({
                 <span className="material-symbols-outlined text-[40px]">home</span>
 
             </button>
+            </div>
             
             <button 
                 onClick={() => {

@@ -16,7 +16,7 @@ export function EditorTabBar({ tabs, onSwitch, onClose, onNew, onMove }: Props) 
     const [overKey, setOverKey] = useState<string | null>(null);
 
     return (
-        <div className="flex items-end gap-0.5 px-2 pt-1 overflow-x-auto flex-shrink-0 border-b"
+        <div className="flex h-10 items-end gap-0.5 px-2 pt-1 overflow-x-auto flex-shrink-0 border-b"
             style={{ background: 'var(--color-surface-container-lowest)', borderColor: 'var(--color-outline)', scrollbarWidth: 'thin' }}
             role="tablist" aria-label="열린 프로젝트">
             {tabs.map(t => (
