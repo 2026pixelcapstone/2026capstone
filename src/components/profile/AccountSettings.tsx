@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import FontSelector from '../FontSelector'
 import { userApi } from '../../api/userApi'
 import { useAuthStore } from '../../store/authStore'
 import { toast } from '../../store/toastStore'
@@ -55,6 +56,16 @@ export default function AccountSettings({ email, hasPassword, nickname }: Accoun
         style={{ background: 'var(--color-surface-container)', borderColor: 'var(--color-outline)' }}>
         <h3 className="font-bold text-sm mb-1">로그인 이메일</h3>
         <p className="text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>{email ?? '—'}</p>
+      </section>
+
+      {/* (12-02) 사이트 글꼴 — 머리글에서 옮겨 옴(자리를 많이 차지한다는 지적). 이 브라우저에만 저장 */}
+      <section className="rounded-xl border p-5 flex items-center justify-between gap-4"
+        style={{ background: 'var(--color-surface-container)', borderColor: 'var(--color-outline)' }}>
+        <div>
+          <h3 className="font-bold text-sm mb-1">사이트 글꼴</h3>
+          <p className="text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>사이트 전체 글자를 바꿔요. 이 브라우저에만 저장돼요.</p>
+        </div>
+        <div className="shrink-0 whitespace-nowrap"><FontSelector /></div>
       </section>
 
       <section className="rounded-xl border p-5"

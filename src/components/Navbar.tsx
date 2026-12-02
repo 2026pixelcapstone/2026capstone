@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { authApi } from '../api/authApi'
-import FontSelector from './FontSelector'
 import NotificationBell from './NotificationBell'
 import { toast } from '../store/toastStore'
 import { useEmailGate } from '../hooks/useEmailGate'
@@ -125,7 +124,6 @@ export default function Navbar() {
 
         {/* 우측 영역 */}
         <div className="flex items-center space-x-4">
-          <FontSelector />
 
           {/* 검색창 */}
           <div className="relative hidden lg:block">
