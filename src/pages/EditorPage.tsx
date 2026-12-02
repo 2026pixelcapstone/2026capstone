@@ -433,6 +433,7 @@ export default function EditorPage() {
   const {handleExportImage, handleExportPpit } = useEditorExport({
     stageRef,
     state,
+    playbackFrames,
     fps,
     projectTitle,
     peekLayerCanvas,

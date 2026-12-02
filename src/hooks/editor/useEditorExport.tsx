@@ -12,6 +12,7 @@ import { serializePpit } from "../../lib/ppit";
 interface UseEditorExport{
     stageRef:React.RefObject<Stage | null>;
     state: CanvasState;
+    playbackFrames: CanvasState["frames"];
     fps: number;
     projectTitle: string | null;
     peekLayerCanvas: (cachekey: string) => HTMLCanvasElement | null;
@@ -20,6 +21,7 @@ interface UseEditorExport{
 export function useEditorExport({
     stageRef,
     state,
+    playbackFrames,
     fps,
     projectTitle,
     peekLayerCanvas,
@@ -56,7 +58,7 @@ export function useEditorExport({
         const safeTitle = projectTitle.replace(/\s+/g, '_')
         
         // 단일 프레임 처리 (PNG 저장)
-        if(state.frames.length <= 1){
+        if(playbackFrames.length <= 1){
           try{
             toast.info('PNG 이미지를 내보내는 중입니다...');
     
@@ -64,7 +66,7 @@ export function useEditorExport({
             //const oldPos = stage.position();
             
             // 혼합 모드까지 화면과 같게 합성(PR-F), 캐시가 없으면 예전처럼 stage 그대로
-            const f0 = state.frames[0];
+            const f0 = playbackFrames[0];
             const blended = f0 ? compositeVisibleFrame(f0.layers, f0.id, state.width, state.height, peekLayerCanvas, getCacheKey) : null;
             const currentFullImage = blended ? blended.toDataURL('image/png') : stage.toDataURL({pixelRatio: 1}); // 원본 크기 1:1 유지
             
@@ -88,7 +90,7 @@ export function useEditorExport({
           // 모든 프레임/레이어의 un-cached pixelData를 미리 병렬로 로드
           const uncachedLayers: { key: string; src: string }[] = [];
     
-          state.frames.forEach((frame) => {
+          playbackFrames.forEach((frame) => {
             (frame.layers ?? []).forEach((layer) => {
               const cacheKey = getCacheKey(frame.id, layer.id);
               const cachedCanvas = peekLayerCanvas(cacheKey);
@@ -127,8 +129,8 @@ export function useEditorExport({
           if(fCtx){
             fCtx.imageSmoothingEnabled = false;
             // 모든 프레임을 순서대로 필름 인코딩 루프 돌리기
-            for(let fIdx = 0; fIdx < state.frames.length; fIdx++){
-              const currentFrame = state.frames[fIdx];
+            for(let fIdx = 0; fIdx < playbackFrames.length; fIdx++){
+              const currentFrame = playbackFrames[fIdx];
               if (!currentFrame || !currentFrame.id) continue;
               
               fCtx.clearRect(0, 0, width, height)
@@ -184,7 +186,7 @@ export function useEditorExport({
           console.error(err);
           toast.error('GIF 내보내기 처리 중 오류가 발생했습니다.');
         }
-    }, [stageRef, projectTitle, state.frames, state.width, state.height, peekLayerCanvas]);
+    }, [stageRef, projectTitle, playbackFrames, state.width, state.height, peekLayerCanvas]);
 
 
     // ── .ppit 내보내기/불러오기 ───────────────────────────
