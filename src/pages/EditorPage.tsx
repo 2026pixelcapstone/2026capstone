@@ -16,10 +16,6 @@ import { useHistory } from '../hooks/editor/useHistory'
 import { useLayers as useLayer } from '../hooks/editor/useLayer'
 import Konva from 'konva'
 import { getCacheKey, getLayerImageData, hasOpenEditorDialog } from '../utils/editorUtils'
-import { aiApi } from '../api/aiApi'
-import type { RelatedPost } from '../api/aiApi'
-import { extractUsedColors } from '../utils/colorExtract'
-import { getErrorMessage } from '../lib/errorUtils'
 import MenuBar from '../components/editor/MenuBar'
 import PaletteBrowserModal, { type PaletteApplyMode } from '../components/editor/PaletteBrowserModal'
 import PaletteFormModal from '../components/palette/PaletteFormModal'
@@ -61,6 +57,8 @@ import ShadeSuggestPanel from '../components/editor/ShadeSuggestPanel'
 import AnimCheckPanel from '../components/editor/AnimCheckPanel'
 import AnimTimingPanel from '../components/editor/AnimTimingPanel'
 import InbetweenPanel from '../components/editor/InbetweenPanel'
+import AiPanelShell, { AI_GROUP_OF } from '../components/editor/ai/AiPanelShell'
+import AiColorPanel from '../components/editor/ai/AiColorPanel'
 import { EditorRightSideBar } from '../components/editor/EditorRightSideBar'
 import { EditorPalette } from '../components/editor/EditorPalette'
 import { LayerDetailView } from '../components/editor/LayerDetailView'
@@ -78,16 +76,6 @@ import { usePopoverPosition } from '../hooks/editor/usePopoverPosition';
 
 const initialCanvasData = createInitialCanvasData(); // 캔버스 데이터 초기화 
 
-// AI 패널 머리글(메뉴 항목 이름과 같게)
-const AI_TOOL_TITLE: Record<AiTool, string> = {
-  shade: '명암 가이드',
-  palette: '색 팔레트 추천',
-  tagColor: '태그로 색 찾기',
-  concept: '컨셉 도우미',
-  inbetween: '중간 동작 제안',
-  animCheck: '애니메이션 일관성 검사',
-  animTiming: '타이밍 점검',
-};
 
 // ── 컴포넌트 ──────────────────────────────────────────
 export default function EditorPage() {
@@ -116,24 +104,16 @@ export default function EditorPage() {
 
   // ── AI 가이드 ──────────────
   const [aiTool, setAiTool] = useState<AiTool | null>(null);   // AI 패널에 보이는 기능(null = 닫힘)
+  const lastAiToolRef = useRef<AiTool>('shade');   // ✨ 버튼으로 다시 열 때 마지막 기능으로
+  useEffect(() => { if (aiTool) lastAiToolRef.current = aiTool; }, [aiTool]);
   // ── AI 색 팔레트 추천 상태 ──────────────────────────────
   // ── 커뮤니티 팔레트 연동(C-1): 가져오기 모달 / 현재 팔레트 저장 모달 ──
   const [paletteBrowserOpen, setPaletteBrowserOpen] = useState(false);
   const [paletteSaveOpen, setPaletteSaveOpen] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState('');       // 원하는 느낌(선택) 자연어
-  const [aiColors, setAiColors] = useState<string[]>([]); // AI가 추천한 색(스와치로 표시)
-  const [aiLoading, setAiLoading] = useState(false);
-  // ── AI 태그로 색 찾기 상태 ──
-  const [tagInput, setTagInput] = useState('');           // 콤마 구분 태그 입력
-  const [aiTagColors, setAiTagColors] = useState<string[]>([]);
-  const [aiTagLoading, setAiTagLoading] = useState(false);
-  // ── AI 컨셉 도우미 상태 (자연어 → 색 + 관련 작품) ──
-  const [conceptInput, setConceptInput] = useState('');            // 자연어 컨셉 설명
-  const [conceptColors, setConceptColors] = useState<string[]>([]);
-  const [conceptKeywords, setConceptKeywords] = useState<string[]>([]);
-  const [conceptRelated, setConceptRelated] = useState<RelatedPost[]>([]);
-  const [conceptLoading, setConceptLoading] = useState(false);
-  const conceptReqIdRef = useRef(0);   // 컨셉 추천 세대 가드(오래된/실패 응답이 최신 결과 덮지 않도록)
+  // (12-02) AI 색 추천 결과 — 입력·처리는 ai/AiColorPanel, 결과는 여기(다시 칠하기 후보 팔레트로도 씀)
+  const [aiColors, setAiColors] = useState<string[]>([]);      // 지금 그림으로
+  const [aiTagColors, setAiTagColors] = useState<string[]>([]); // 태그로
+  const [conceptColors, setConceptColors] = useState<string[]>([]); // 설명으로
 
   // ── 프로젝트 관련  ──────────────
   const [openProjectModalOpen, setOpenProjectModalOpen] = useState(false)
@@ -573,6 +553,18 @@ export default function EditorPage() {
     }
   }, [tabs, setOpenProjectModalOpen])
 
+  // ── (12-02) 메인 'AI 도우미' 카드에서 진입: ?ai=<기능> → 그 기능으로 AI 패널 열기(파라미터는 바로 지움) ──
+  useEffect(() => {
+    const raw = searchParams.get('ai')
+    if (!raw) return
+    if (Object.prototype.hasOwnProperty.call(AI_GROUP_OF, raw)) setAiTool(raw as AiTool)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('ai')
+      return next
+    }, { replace: true })
+  }, [searchParams, setSearchParams])
+
   // ── 커뮤니티 팔레트에서 진입: ?palette=<id> → 에디터 팔레트를 그 팔레트로 교체 ──
   useEffect(() => {
     const raw = searchParams.get('palette')
@@ -650,119 +642,6 @@ export default function EditorPage() {
   const handleOpenPpit = () => {
     ppitInputRef.current?.click();
   }
-
-  // AI 색 팔레트 추천 — 현재 프레임 캔버스(PNG) + 사용된 색 + 자연어 → 서버 → 어울리는 색
-  const handleSuggestPalette = async () => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    setAiLoading(true);
-    try {
-      // 원본 픽셀 크기로 추출(줌 상태에서 이미지·스캔 범위가 zoom²로 커지는 것 방지)
-      const pixelRatio = 1;
-      const imageBase64 = stage.toDataURL({ pixelRatio });            // 현재 프레임 PNG(data URL)
-      const currentColors = extractUsedColors(stage.toCanvas({ pixelRatio })); // 실제 사용색
-      const res = await aiApi.suggestPalette({
-        imageBase64,
-        currentColors,
-        description: aiPrompt.trim() || undefined,
-      });
-      // 런타임 응답 검증(TS 제네릭은 실제 형식을 보장하지 않음) — 배열 + #RRGGBB만 수용
-      const colors = res.data?.data?.colors;
-      if (
-        !Array.isArray(colors) ||
-        colors.length === 0 ||
-        !colors.every((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))
-      ) {
-        throw new Error('AI 색 추천 응답 형식이 올바르지 않습니다.');
-      }
-      setAiColors(colors);
-    } catch (e) {
-      toast.error(getErrorMessage(e, 'AI 색 추천에 실패했습니다.'));
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  // 태그로 색 찾기 — 콤마 구분 태그 → 서버 → 어울리는 색
-  const handleSuggestByTags = async () => {
-    const tags = tagInput.split(',').map((t) => t.trim()).filter(Boolean);
-    if (tags.length === 0) {
-      toast.error('태그를 하나 이상 입력해 주세요.');
-      return;
-    }
-    setAiTagLoading(true);
-    try {
-      const res = await aiApi.suggestPaletteByTags({ tags });
-      const colors = res.data?.data?.colors;
-      if (
-        !Array.isArray(colors) ||
-        colors.length === 0 ||
-        !colors.every((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))
-      ) {
-        throw new Error('AI 색 찾기 응답 형식이 올바르지 않습니다.');
-      }
-      setAiTagColors(colors);
-    } catch (e) {
-      toast.error(getErrorMessage(e, 'AI 색 찾기에 실패했습니다.'));
-    } finally {
-      setAiTagLoading(false);
-    }
-  };
-
-  // 컨셉 도우미 — 자연어 설명 → 색 팔레트 + 관련 작품(우리 갤러리)
-  const handleSuggestConcept = async () => {
-    const description = conceptInput.trim();
-    if (!description) {
-      toast.error('컨셉 설명을 입력해 주세요.');
-      return;
-    }
-    // 새 요청 시작 — 이전 결과를 즉시 비워, 실패/다른 컨셉 응답이 이전 결과와 섞여 오인 선택되는 것 방지
-    const reqId = ++conceptReqIdRef.current;
-    setConceptColors([]);
-    setConceptKeywords([]);
-    setConceptRelated([]);
-    setConceptLoading(true);
-    try {
-      const res = await aiApi.suggestConcept({ description });
-      if (conceptReqIdRef.current !== reqId) return;   // 더 최신 요청이 있으면 이 응답은 폐기
-      const data = res.data?.data;
-      const colors = data?.colors;
-      if (
-        !Array.isArray(colors) ||
-        colors.length === 0 ||
-        !colors.every((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))
-      ) {
-        throw new Error('AI 컨셉 추천 응답 형식이 올바르지 않습니다.');
-      }
-      setConceptColors(colors);
-      // 키워드·관련 작품은 없어도 색은 표시(옵셔널) — 형식 이상 시 빈 목록으로 방어
-      setConceptKeywords(
-        Array.isArray(data?.keywords)
-          ? data.keywords.filter((k): k is string => typeof k === 'string')
-          : [],
-      );
-      setConceptRelated(
-        Array.isArray(data?.relatedPosts)
-          ? data.relatedPosts
-              // postId·title이 유효한 것만 수용(title은 alt/aria 이름에 필요)
-              .filter(
-                (p): p is RelatedPost =>
-                  !!p && typeof p.postId === 'number' && typeof p.title === 'string',
-              )
-              // thumbnailUrl이 문자열이 아니면 null로 정규화(이미지 렌더 깨짐 방지)
-              .map((p) => ({
-                ...p,
-                thumbnailUrl: typeof p.thumbnailUrl === 'string' ? p.thumbnailUrl : null,
-              }))
-          : [],
-      );
-    } catch (e) {
-      if (conceptReqIdRef.current !== reqId) return;   // 최신 요청이 아니면 이 실패 토스트도 무시
-      toast.error(getErrorMessage(e, 'AI 컨셉 추천에 실패했습니다.'));
-    } finally {
-      if (conceptReqIdRef.current === reqId) setConceptLoading(false);
-    }
-  };
 
   // ── 프레임 ───────────────────────────────────
   /* 프레임 선택 시 실행되는 함수 */
@@ -1418,6 +1297,8 @@ export default function EditorPage() {
               openCanvasSizeRequest = {canvasSizeRequest}
               anchor={canvasAnchor}
               setAnchor={setCanvasAnchor}
+              aiOpen={aiTool !== null}
+              onToggleAi={() => setAiTool((t) => (t ? null : lastAiToolRef.current))}
               />
 
           {/* ── 우측 패널 ──────── */}
@@ -1552,236 +1433,39 @@ export default function EditorPage() {
         
 
 
-        {/* ── AI 가이드 전용 패널 (VS Code Secondary Side Bar 스타일) ── */}
-        <div className="flex flex-col flex-shrink-0 border-l transition-all duration-300 ease-in-out overflow-hidden"
-          style={{ 
-            width: aiTool ? 350 : 0, // AI 가이드 온오프 상태에 따라 너비 조절
-            background: 'var(--color-background)',        // 메인 패널보다 살짝 더 어두운 배경 (구분감)
-            borderColor: 'var(--color-outline)',
-            opacity: aiTool ? 1 : 0  // 닫혔을 때 잔상 방지
-          }}>
-          
-          {/* 헤더: VS Code 패널 느낌 */}
-          <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-lg">auto_awesome</span>
-              <span className="text-xs font-bold tracking-widest text-on-surface">{aiTool ? AI_TOOL_TITLE[aiTool] : 'AI 가이드'}</span>
-            </div>
-            <button onClick={() => setAiTool(null)} className="hover:text-on-surface text-on-surface-variant">
-              <span className="material-symbols-outlined text-sm">close</span>
-            </button>
+        {/* ── AI 도우미 패널(12-02 다시 짬: 색·명암·애니메이션 묶음, 공통 틀 ai/AiUi) ── */}
+        <AiPanelShell aiTool={aiTool} setAiTool={setAiTool}>
+          {/* 기능마다 숨기기만(결과·진행은 다른 기능을 봐도 유지) */}
+          <div hidden={aiTool !== 'palette' && aiTool !== 'tagColor' && aiTool !== 'concept'}>
+            <AiColorPanel
+              mode={aiTool === 'tagColor' || aiTool === 'concept' ? aiTool : 'palette'}
+              setMode={setAiTool}
+              stageRef={stageRef}
+              colors={{ palette: aiColors, tagColor: aiTagColors, concept: conceptColors }}
+              setColors={(t, c) => (t === 'palette' ? setAiColors(c) : t === 'tagColor' ? setAiTagColors(c) : setConceptColors(c))}
+              selectPaletteColor={selectPaletteColor}
+              addColorsToPalette={addColorsToPalette}
+            />
           </div>
-
-          {/* 컨텐츠: 큼직한 가이드 영역 */}
-          <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
-            {/* 기능마다 메뉴 항목 하나 — 고른 것만 보이고, 숨긴 기능도 결과는 유지(지우지 않고 숨김) */}
-            {/* 🌓 명암 가이드 — 자체 모델(바뀌는 칸만 새 레이어로) */}
-            <div hidden={aiTool !== 'shade'}>
-              <ShadeSuggestPanel
-                stageRef={stageRef}
-                frameId={activeFrameId}
-                canvasW={state.width}
-                canvasH={state.height}
-                onAddLayer={handleAddShadeLayer}
-              />
-            </div>
-
-            {/* 🦴 중간 동작 제안 — 작업물 이해(자체 모델) → 규칙으로 사이 프레임 */}
-            <div hidden={aiTool !== 'inbetween'}>
-              <InbetweenPanel state={state} activeFrameId={activeFrameId} onInsert={insertFramesAfter} />
-            </div>
-
-            {/* 🎞️ 애니메이션 일관성 검사 — 색 규칙(학습 없음), 프레임마다 나머지와 비교 */}
-            <div hidden={aiTool !== 'animCheck'}>
-              <AnimCheckPanel state={state} activeFrameId={activeFrameId} onSelectFrame={handleSelectFrame} />
-            </div>
-
-            {/* ⏱️ 타이밍 점검 — 규칙(학습 없음): 큰 점프·거의 같은 프레임, 추천 FPS는 내지 않음(근거 ml/reports/15a) */}
-            <div hidden={aiTool !== 'animTiming'}>
-              <AnimTimingPanel state={state} activeFrameId={activeFrameId} onSelectFrame={handleSelectFrame} onMerge={mergeFrames} />
-            </div>
-
-            {/* 🎨 색 팔레트 추천 — 현재 작업물+자연어 기반 */}
-            <div hidden={aiTool !== 'palette'} className="p-3 rounded-lg bg-surface-container-low border border-outline">
-              <textarea
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="원하는 느낌 (선택) — 예: 숲속 밤, 아늑한"
-                rows={2}
-                maxLength={500}
-                className="w-full text-xs p-2 rounded border resize-none bg-surface"
-                style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
-              />
-              <button
-                onClick={handleSuggestPalette}
-                disabled={aiLoading}
-                className="mt-2 w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-                style={{ background: 'var(--color-primary)' }}
-              >
-                {aiLoading ? '추천 중…' : '색 추천'}
-              </button>
-              {aiColors.length > 0 && (
-                <div className="mt-3">
-                  <div className="grid grid-cols-8 gap-1 mb-2">
-                    {aiColors.map((c) => (
-                      <button
-                        key={c}
-                        title={c}
-                        aria-label={`추천 색상 ${c}`}
-                        onClick={() => selectPaletteColor(c)}
-                        className="w-full aspect-square rounded border hover:scale-110 transition-all"
-                        style={{ background: c, borderColor: 'var(--color-outline)' }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    onClick={() => addColorsToPalette(aiColors)}
-                    className="w-full py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container"
-                    style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-                  >
-                    + 팔레트에 추가
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* 🏷️ 태그로 색 찾기 — 키워드 기반(이미지 없음) */}
-            <div hidden={aiTool !== 'tagColor'} className="p-3 rounded-lg bg-surface-container-low border border-outline">
-              <input
-                type="text"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                placeholder="태그 (콤마로 구분) — 예: 석양, 숲"
-                maxLength={200}
-                className="w-full text-xs p-2 rounded border bg-surface"
-                style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
-              />
-              <button
-                onClick={handleSuggestByTags}
-                disabled={aiTagLoading}
-                className="mt-2 w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-                style={{ background: 'var(--color-primary)' }}
-              >
-                {aiTagLoading ? '찾는 중…' : '색 찾기'}
-              </button>
-              {aiTagColors.length > 0 && (
-                <div className="mt-3">
-                  <div className="grid grid-cols-8 gap-1 mb-2">
-                    {aiTagColors.map((c) => (
-                      <button
-                        key={c}
-                        title={c}
-                        aria-label={`추천 색상 ${c}`}
-                        onClick={() => selectPaletteColor(c)}
-                        className="w-full aspect-square rounded border hover:scale-110 transition-all"
-                        style={{ background: c, borderColor: 'var(--color-outline)' }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    onClick={() => addColorsToPalette(aiTagColors)}
-                    className="w-full py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container"
-                    style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-                  >
-                    + 팔레트에 추가
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* 💡 컨셉 도우미 — 자연어 → 색 + 관련 작품(우리 갤러리) */}
-            <div hidden={aiTool !== 'concept'} className="p-3 rounded-lg bg-surface-container-low border border-outline">
-              <textarea
-                value={conceptInput}
-                onChange={(e) => setConceptInput(e.target.value)}
-                placeholder="만들고 싶은 컨셉 — 예: 네온이 빛나는 사이버펑크 도시의 밤"
-                rows={2}
-                maxLength={500}
-                className="w-full text-xs p-2 rounded border resize-none bg-surface"
-                style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
-              />
-              <button
-                onClick={handleSuggestConcept}
-                disabled={conceptLoading}
-                className="mt-2 w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-                style={{ background: 'var(--color-primary)' }}
-              >
-                {conceptLoading ? '추천 중…' : '추천받기'}
-              </button>
-              {conceptColors.length > 0 && (
-                <div className="mt-3">
-                  <div className="grid grid-cols-8 gap-1 mb-2">
-                    {conceptColors.map((c) => (
-                      <button
-                        key={c}
-                        title={c}
-                        aria-label={`추천 색상 ${c}`}
-                        onClick={() => selectPaletteColor(c)}
-                        className="w-full aspect-square rounded border hover:scale-110 transition-all"
-                        style={{ background: c, borderColor: 'var(--color-outline)' }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    onClick={() => addColorsToPalette(conceptColors)}
-                    className="w-full py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container"
-                    style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-                  >
-                    + 팔레트에 추가
-                  </button>
-
-                  {conceptKeywords.length > 0 && (
-                    <div className="mt-3">
-                      <div className="text-[11px] mb-1 text-on-surface-variant">이 태그로 찾았어요</div>
-                      <div className="flex flex-wrap gap-1">
-                        {conceptKeywords.map((k) => (
-                          <span
-                            key={k}
-                            className="px-1.5 py-0.5 text-[11px] rounded bg-surface-container text-on-surface-variant"
-                          >
-                            {k}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mt-3">
-                    <div className="text-[11px] mb-1 text-on-surface-variant">관련 작품</div>
-                    {conceptRelated.length > 0 ? (
-                      <div className="grid grid-cols-3 gap-1">
-                        {conceptRelated.map((p) => (
-                          <a
-                            key={p.postId}
-                            href={`/gallery/${p.postId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={p.title}
-                            aria-label={`관련 작품 열기: ${p.title}`}
-                            className="block aspect-square rounded border overflow-hidden hover:opacity-80 transition-opacity bg-surface-container"
-                            style={{ borderColor: 'var(--color-outline)' }}
-                          >
-                            {p.thumbnailUrl && (
-                              <img
-                                src={p.thumbnailUrl}
-                                alt={p.title}
-                                loading="lazy"
-                                className="w-full h-full object-cover"
-                                style={{ imageRendering: 'pixelated' }}
-                              />
-                            )}
-                          </a>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-on-surface-variant">관련 작품을 찾지 못했어요.</div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+          <div hidden={aiTool !== 'shade'}>
+            <ShadeSuggestPanel
+              stageRef={stageRef}
+              frameId={activeFrameId}
+              canvasW={state.width}
+              canvasH={state.height}
+              onAddLayer={handleAddShadeLayer}
+            />
           </div>
-        </div>
+          <div hidden={aiTool !== 'inbetween'}>
+            <InbetweenPanel state={state} activeFrameId={activeFrameId} onInsert={insertFramesAfter} />
+          </div>
+          <div hidden={aiTool !== 'animCheck'}>
+            <AnimCheckPanel state={state} activeFrameId={activeFrameId} onSelectFrame={handleSelectFrame} />
+          </div>
+          <div hidden={aiTool !== 'animTiming'}>
+            <AnimTimingPanel state={state} activeFrameId={activeFrameId} onSelectFrame={handleSelectFrame} onMerge={mergeFrames} />
+          </div>
+        </AiPanelShell>
       </div>
     </div>
   )
