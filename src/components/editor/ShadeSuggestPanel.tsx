@@ -7,6 +7,7 @@ import {
   SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
   isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
+import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiSeg, AiZoomButton } from './ai/AiUi'
 
 const GEN_POLL_MS = 2000
 const GEN_POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 멈춤(작업은 남겨 두고 다시 누르면 이어서 물음)
@@ -27,7 +28,8 @@ const ENGINES: { id: 's1' | 'v2'; label: string }[] = [
   { id: 's1', label: 'AI 명암' },
   { id: 'v2', label: '빠른 명암' },
 ]
-const PREVIEW_BOX = 280   // 미리보기 최대 한 변(px)
+const PREVIEW_BOX = 300   // 미리보기 최대 한 변(px)
+const BIG_BOX = 620       // 크게 보기 최대 한 변(px)
 /** 서버 강도(모델이 정한 명암 양에 곱하는 값) → 화면 이름 */
 const STRENGTH_LABEL: Record<string, string> = { '0.3': '적게', '0.5': '보통', '0.7': '많게', '1': '최대' }
 
@@ -97,12 +99,11 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
 
   const overlay = useMemo(() => (snap ? buildShadeOverlay(snap.crop, snap.data, strength) : null), [snap, strength])
 
-  // 미리보기 — 원본 위에 명암 칸을 얹어 확대(픽셀 그대로)
-  useEffect(() => {
-    const cv = previewRef.current
+  // 미리보기 — 원본 위에 명암 칸을 얹어 확대(픽셀 그대로). box = 긴 변 최대 px(패널 PREVIEW_BOX · 크게 보기 BIG_BOX)
+  const drawPreview = (cv: HTMLCanvasElement | null, box: number) => {
     if (!cv || !snap || !overlay) return
     const { crop } = snap
-    const scale = Math.max(1, Math.floor(PREVIEW_BOX / Math.max(crop.width, crop.height)))
+    const scale = Math.max(1, Math.floor(box / Math.max(crop.width, crop.height)))
     cv.width = crop.width * scale
     cv.height = crop.height * scale
     const ctx = cv.getContext('2d')
@@ -111,7 +112,12 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
     ctx.clearRect(0, 0, cv.width, cv.height)
     ctx.drawImage(rgbaToCanvas(crop.rgba, crop.width, crop.height), 0, 0, cv.width, cv.height)
     if (!showOriginal) ctx.drawImage(overlay.canvas, 0, 0, cv.width, cv.height)
-  }, [snap, overlay, showOriginal])
+  }
+  useEffect(() => { drawPreview(previewRef.current, PREVIEW_BOX) }, [snap, overlay, showOriginal]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (12-02) 크게 보기
+  const [bigOpen, setBigOpen] = useState(false)
+  const bigRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => { if (bigOpen) drawPreview(bigRef.current, BIG_BOX) }, [bigOpen, snap, overlay, showOriginal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSuggest = async () => {
     const stage = stageRef.current
@@ -279,176 +285,103 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
   const angleLabel = (a: number) => DIRECTIONS.find((d) => d.angle === a)?.label ?? `${a}°`
   const sizeChanged = snap && (snap.canvasW !== canvasW || snap.canvasH !== canvasH)
   const genSec = gen ? Math.max(0, Math.round((now - gen.since) / 1000)) : 0
+  const pickCand = (c: ShadeSnapshot) => { reqIdRef.current++; setLoading(false); setSnap(c); setStrength(c.data.defaultStrength); setShowOriginal(false) }
+  const candIdx = snap ? cands.indexOf(snap) : -1
+  const resultText = snap && overlay
+    ? `${snap.source === 's1' ? 'AI 명암' : '빠른 명암'} · 광원 ${angleLabel(snap.angle)} · 바뀌는 칸 ${overlay.changed}칸${sizeChanged ? ' · 캔버스 크기가 바뀌어 다시 받아야 해요' : ''}`
+    : ''
+
+  /** 원본 / 결과 전환 */
+  const origToggle = (
+    <div className="flex gap-1.5" role="group" aria-label="원본·결과 보기">
+      {([true, false] as const).map((orig) => (
+        <button key={String(orig)} type="button" aria-pressed={showOriginal === orig} onClick={() => setShowOriginal(orig)}
+          className={`flex-1 h-8 rounded-lg border text-xs ${showOriginal === orig ? 'border-primary bg-primary/20 text-on-surface font-bold' : 'border-outline text-on-surface-variant hover:bg-surface-container'}`}>
+          {orig ? '원본' : '결과'}
+        </button>
+      ))}
+    </div>
+  )
+  /** 빠른 명암만: 명암 양 4단계 */
+  const strengthRow = snap && snap.data.strengths.length > 1 && (
+    <>
+      <AiLabel>명암 양</AiLabel>
+      <AiSeg label="명암 양" value={strength} onChange={setStrength}
+        options={snap.data.strengths.map((s) => ({ id: s, label: STRENGTH_LABEL[String(s)] ?? `${Math.round(s * 100)}%` }))} />
+    </>
+  )
 
   return (
-    <div className="p-3 rounded-lg bg-surface-container-low border border-outline">
-      <div className="text-[11px] mb-1 text-on-surface-variant">방식</div>
-      <div className="flex gap-1 mb-2" role="group" aria-label="명암 방식">
-        {ENGINES.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-pressed={engine === e.id}
-            onClick={() => setEngine(e.id)}
-            disabled={!!gen || loading}
-            className="flex-1 py-1 text-[11px] font-bold rounded border disabled:opacity-50"
-            style={engine === e.id
-              ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
-              : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-          >
-            {e.label}
-          </button>
-        ))}
-      </div>
-      <div className="text-[11px] mb-1 text-on-surface-variant">광원 방향 · 빛이 오는 곳</div>
-      <div className="flex gap-1 mb-2" role="group" aria-label="광원 방향">
-        {DIRECTIONS.map((d) => (
-          <button
-            key={d.angle}
-            type="button"
-            title={d.label}
-            aria-label={`광원 ${d.label}`}
-            aria-pressed={angle === d.angle}
-            onClick={() => setAngle(d.angle)}
-            className="flex-1 py-1 rounded border text-sm transition-all hover:bg-surface-container"
-            style={angle === d.angle
-              ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
-              : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
-          >
-            {d.arrow}<span className="block text-[10px] leading-tight">{d.label}</span>
-          </button>
-        ))}
-      </div>
+    <div className="space-y-4">
+      <AiIntro title="명암 제안" desc="평면 그림에 빛 방향에 맞는 명암을 제안해요. 결과는 새 레이어로 들어가 원본은 그대로예요." />
+      <AiCard>
+        <AiLabel>방식</AiLabel>
+        <AiSeg label="명암 방식" value={engine} onChange={setEngine} disabled={!!gen || loading}
+          options={ENGINES.map((e) => ({ id: e.id, label: e.label }))} />
+        <AiLabel>빛이 오는 곳</AiLabel>
+        <AiSeg label="광원 방향" value={angle} onChange={setAngle} tall
+          options={DIRECTIONS.map((d) => ({ id: d.angle, label: d.arrow, sub: d.label }))} />
+      </AiCard>
+
       {engine === 'v2' ? (
-        <>
-          <button
-            type="button"
-            onClick={handleSuggest}
-            disabled={loading || !frameId}
-            className="w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-            style={{ background: 'var(--color-primary)' }}
-          >
-            {loading ? '계산 중…' : '명암 제안 받기'}
-          </button>
-          <p className="mt-1 text-[10px] text-on-surface-variant">
-            빠른 명암 · 즉시 · {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE} 이하 · 같은 사람은 5초에 한 번
-          </p>
-        </>
+        <AiPrimary onClick={handleSuggest} disabled={loading || !frameId}>{loading ? '계산 중…' : '명암 제안 받기'}</AiPrimary>
       ) : (
-        <>
-          <button
-            type="button"
-            onClick={() => void runGen(1, false)}
-            disabled={!!gen || !frameId}
-            className="w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-            style={{ background: 'var(--color-primary)' }}
-          >
-            {gen ? `만드는 중… (${gen.idx}/${gen.total})` : '명암 제안 받기(1분 안팎)'}
-          </button>
-          {!gen && (
-            <button
-              type="button"
-              onClick={() => void runGen(GEN_COUNT, false)}
-              disabled={!frameId}
-              className="w-full mt-1 py-1 text-[11px] font-bold rounded-lg border hover:bg-surface-container disabled:opacity-50"
-              style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-            >
-              후보 {GEN_COUNT}개 만들기(2~3분)
-            </button>
-          )}
-          {!gen && cands.length > 0 && (
-            <button
-              type="button"
-              onClick={() => void runGen(1, true)}
-              disabled={!frameId}
-              className="w-full mt-1 py-1 text-[11px] rounded-lg border hover:bg-surface-container disabled:opacity-50"
-              style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-            >
-              같은 그림으로 후보 하나 더
-            </button>
-          )}
-          <p className="mt-1 text-[10px] text-on-surface-variant" aria-live="polite">
-            {gen
-              ? `${gen.status === 'sending' ? '보내는 중…'
-                : gen.status === 'queued' ? `차례를 기다리는 중(앞에 ${gen.ahead}개)…` : '그리는 중…'} ${genSec}초`
-              : `AI 명암 · 긴 변 ${SHADE_GEN_MAX_SIDE}칸 이하 · 누를 때마다 다른 결과`}
-          </p>
-        </>
+        <div className="space-y-1.5">
+          <AiPrimary onClick={() => void runGen(1, false)} disabled={!!gen || !frameId}>
+            {gen ? `만드는 중… (${gen.idx}/${gen.total})` : '명암 제안 받기'}
+          </AiPrimary>
+          {!gen && <AiSecondary onClick={() => void runGen(GEN_COUNT, false)} disabled={!frameId}>후보 {GEN_COUNT}개 한 번에 만들기</AiSecondary>}
+          {!gen && cands.length > 0 && <AiSecondary onClick={() => void runGen(1, true)} disabled={!frameId}>같은 그림으로 후보 하나 더</AiSecondary>}
+        </div>
+      )}
+      {gen && (
+        <AiProgress sec={genSec} pct={(genSec / 50) * 100}
+          text={gen.status === 'sending' ? '보내는 중…'
+            : gen.status === 'queued' ? `차례를 기다리는 중 · 앞에 ${gen.ahead}개` : `그리는 중${gen.total > 1 ? ` · 후보 ${gen.idx}/${gen.total}` : ''}`} />
       )}
 
       {snap && overlay && (
-        <div className="mt-3">
-          {cands.length > 0 && (
-            <div className="flex gap-1 mb-2" role="group" aria-label="AI 명암 후보 고르기">
-              {cands.map((c, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={snap === c}
-                  onClick={() => { reqIdRef.current++; setLoading(false); setSnap(c); setStrength(c.data.defaultStrength); setShowOriginal(false) }}
-                  className="flex-1 py-1 text-[11px] font-bold rounded border"
-                  style={snap === c
-                    ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
-                    : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-                >
-                  후보 {i + 1}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex gap-1 mb-2">
-            {([false, true] as const).map((orig) => (
-              <button
-                key={String(orig)}
-                type="button"
-                aria-pressed={showOriginal === orig}
-                onClick={() => setShowOriginal(orig)}
-                className="flex-1 py-1 text-[11px] font-bold rounded border"
-                style={showOriginal === orig
-                  ? { borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }
-                  : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-              >
-                {orig ? '원본' : '제안'}
-              </button>
-            ))}
-          </div>
-          <div className="flex justify-center p-2 rounded border mb-2"
-            style={{ borderColor: 'var(--color-outline)', background: 'var(--color-surface)' }}>
+        <div className="space-y-2">
+          <AiResultHead right={snap.source === 's1' && cands.length > 0 && candIdx >= 0
+            ? <AiCandPicker count={cands.length} pick={candIdx} onPick={(i) => pickCand(cands[i])} />
+            : (cands.length > 0 && <button type="button" onClick={() => pickCand(cands[cands.length - 1])} className="text-[11px] text-primary">AI 명암 후보 보기</button>)}>
+            결과
+          </AiResultHead>
+          <div className="relative rounded-xl bg-white p-3 pt-10 flex justify-center">
             <canvas ref={previewRef} style={{ imageRendering: 'pixelated', maxWidth: '100%' }}
-              aria-label={showOriginal ? '원본 미리보기' : '명암 제안 미리보기'} role="img" />
+              aria-label={showOriginal ? '원본 미리보기' : '명암 결과 미리보기'} role="img" />
+            <AiZoomButton onClick={() => setBigOpen(true)} />
           </div>
-          {snap.data.strengths.length > 1 && <div className="text-[11px] mb-1 text-on-surface-variant">명암 양</div>}
-          {snap.data.strengths.length > 1 && <div className="flex gap-1 mb-2">
-            {snap.data.strengths.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={strength === s}
-                onClick={() => setStrength(s)}
-                className="flex-1 py-1 text-[11px] font-bold rounded border"
-                style={strength === s
-                  ? { borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }
-                  : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-              >
-                {STRENGTH_LABEL[String(s)] ?? `${Math.round(s * 100)}%`}
-              </button>
-            ))}
-          </div>}
-          <button
-            type="button"
-            onClick={handleAdd}
-            disabled={overlay.changed === 0 || !!sizeChanged}
-            className="w-full py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container disabled:opacity-50"
-            style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-          >
-            + 새 레이어로 추가
-          </button>
-          <p className="mt-1 text-[10px] text-on-surface-variant">
-            {snap.source === 's1' ? 'AI 명암 후보' : '명암 제안'} · 요청 시점 그림 기준 · 광원 {angleLabel(snap.angle)} · 바뀌는 칸 {overlay.changed}칸
-            {sizeChanged ? ' · 캔버스 크기가 바뀌어 다시 받아야 합니다' : ''}
-          </p>
+          {origToggle}
+          {strengthRow}
+          <p className="text-[11px] text-on-surface-variant">{resultText}</p>
+          <AiPrimary onClick={handleAdd} disabled={overlay.changed === 0 || !!sizeChanged}>새 레이어로 추가</AiPrimary>
         </div>
       )}
+
+      <AiNotes>
+        <p>AI 명암은 1분 안팎 걸리고 누를 때마다 결과가 달라요. 그림 부분 긴 변 {SHADE_GEN_MAX_SIDE}칸까지예요.</p>
+        <p>빠른 명암은 바로 나오고 {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE}칸까지, 같은 사람은 5초에 한 번 받을 수 있어요.</p>
+        <p>결과는 요청한 순간의 그림 기준이에요. 그 뒤에 그림을 고쳤다면 다시 받아 주세요.</p>
+      </AiNotes>
+
+      <AiBigView open={bigOpen && !!snap} onClose={() => setBigOpen(false)}
+        title={snap?.source === 's1' && candIdx >= 0 ? `명암 · 후보 ${candIdx + 1} / ${cands.length}` : '명암 결과'}
+        side={(<>
+          {snap?.source === 's1' && cands.length > 0 && (<>
+            <AiLabel>후보 고르기</AiLabel>
+            <AiCandPicker count={cands.length} pick={Math.max(0, candIdx)} onPick={(i) => pickCand(cands[i])} />
+          </>)}
+          {origToggle}
+          {strengthRow}
+          <p className="text-[11px] text-on-surface-variant">{resultText}</p>
+          <div className="flex-1" />
+          {overlay && (
+            <AiPrimary onClick={() => { handleAdd(); setBigOpen(false) }} disabled={overlay.changed === 0 || !!sizeChanged}>새 레이어로 추가</AiPrimary>
+          )}
+        </>)}>
+        <div className="rounded-xl bg-white p-4"><canvas ref={bigRef} style={{ imageRendering: 'pixelated' }} aria-label="명암 크게 보기" role="img" /></div>
+      </AiBigView>
     </div>
   )
 }

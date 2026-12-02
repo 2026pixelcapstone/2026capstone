@@ -14,6 +14,9 @@ interface RightSideBarProps{
     openCanvasSizeRequest?: number;   // 편집 > 크기 조절 메뉴: 값이 바뀌면 크기 창을 엶(PR-B)
     anchor?: { x: number; y: number };   // 크기 바꿀 때 기준점(PR-F)
     setAnchor?: (a: { x: number; y: number }) => void;
+    /** (12-02) AI 도우미 패널 열림 여부·열고 닫기 — 아이콘 줄 맨 아래 ✨ 버튼 */
+    aiOpen?: boolean;
+    onToggleAi?: () => void;
 }
 export function EditorRightSideBar({
     activeRightTab,
@@ -28,6 +31,8 @@ export function EditorRightSideBar({
     openCanvasSizeRequest = 0,
     anchor,
     setAnchor,
+    aiOpen = false,
+    onToggleAi,
 }: RightSideBarProps){
     
     const [modalPos, setModalPos] = useState({ top: 0, left: 0 });
@@ -120,6 +125,27 @@ export function EditorRightSideBar({
             >
                 <span className="material-symbols-outlined text-[38px]">aspect_ratio</span>
             </button>
+
+            {/* (12-02) AI 도우미 — 위쪽 'AI 가이드' 메뉴와 같은 패널 */}
+            {onToggleAi && (
+                <>
+                    <div className="w-full border-t my-1" style={{ borderColor: 'var(--color-outline)' }} />
+                    <button
+                        type="button"
+                        onClick={onToggleAi}
+                        title="AI 도우미"
+                        aria-label={aiOpen ? 'AI 도우미 닫기' : 'AI 도우미 열기'}
+                        aria-pressed={aiOpen}
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                            aiOpen
+                            ? 'bg-primary/20 text-primary'
+                            : 'text-on-surface-variant hover:bg-surface-container'
+                        }`}
+                    >
+                        <span className="material-symbols-outlined text-[32px]" aria-hidden="true">auto_awesome</span>
+                    </button>
+                </>
+            )}
 
             {/* 추후 도구 옵션 등 추가 탭 버튼이 들어갈 자리 */}
         
