@@ -4,7 +4,7 @@ import { aiApi, type ShadeSuggestResult } from '../../api/aiApi'
 import { toast } from '../../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
 import {
-  S1_SOFT, SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
+  S1_CLEAN, S1_SOFT, SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
   isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
 
@@ -32,7 +32,7 @@ const PREVIEW_BOX = 280   // 미리보기 최대 한 변(px)
 /** 서버 강도(모델이 정한 명암 양에 곱하는 값) → 화면 이름 */
 const STRENGTH_LABEL: Record<string, string> = { '0.3': '적게', '0.5': '보통', '0.7': '많게', '1': '최대' }
 /** AI 명암 후보 강도 이름 — 1 = 모델이 그린 그대로, S1_SOFT = 단계를 ±1로 자른 것 */
-const S1_STRENGTH_LABEL: Record<string, string> = { '1': '그대로', [String(S1_SOFT)]: '약하게' }
+const S1_STRENGTH_LABEL: Record<string, string> = { '1': '그대로', [String(S1_CLEAN)]: '깔끔하게', [String(S1_SOFT)]: '약하게' }
 
 /** 요청 시점 기준 결과 — 이후 그림을 고쳐도 이 그림 기준으로 추가 */
 interface ShadeSnapshot {
@@ -216,7 +216,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
         continue
       }
       pendingRef.current = null             // 끝남(성공·실패) — 다음은 새 작업
-      const data = j.status === 'done' ? shadeGenToResult(j) : null
+      const data = j.status === 'done' ? shadeGenToResult(j, p.crop) : null
       if (!data || !isValidShadeResult(data, p.crop.width, p.crop.height)) {
         toast.error('AI 명암 후보를 만들지 못했습니다. 다시 시도해 주세요.')
         return null

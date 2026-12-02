@@ -8,12 +8,46 @@ export const SHADE_GEN_MAX_SIDE = 124
 export const SHADE_GEN_ANGLES = [135, 90, 45]
 /** AI 명암 후보의 '약하게' 강도 키(화면 이름은 패널에서) — 1 = 그대로 */
 export const S1_SOFT = 0.5
+/** (12-02) AI 명암 후보의 '깔끔하게' 강도 키 — 재질 안 다수결(cleanLevels) */
+export const S1_CLEAN = 0.8
+const CLEAN_R = 2   // 5×5
 
 /**
- * AI 명암 후보 결과 → 명암 제안 결과 모양(강도 1 = 그대로 · S1_SOFT = 약하게)으로 바꿈 — 미리보기·레이어 만들기를 v2와 같은 코드로 쓰려고.
- * 형식 검사는 isValidShadeResult가 함(길이·글자·색).
+ * 재질 안 다수결(ml scripts/s1_post2.py mode_filter와 같은 규칙) — 같은 색(=같은 재질) 칸끼리만 5×5 안에서 단계를 세어,
+ * 가장 많은 단계가 자기 단계보다 많으면 그 단계로(동률이면 그대로, 가장 많은 단계가 여럿이면 어두운 쪽). '.'(외곽선·투명)은 그대로.
+ * 시험(학교 S1 원본 46장 × 시드 5): 재질 안 같은 단계 덩어리 141 → 78(자글거림·점 잡음 줄어듦, 대신 덩어리짐 — 그래서 버튼으로)
  */
-export function shadeGenToResult(j: ShadeGenJob): ShadeSuggestResult | null {
+export function cleanLevels(s: string, rgba: Uint8ClampedArray, w: number, h: number): string {
+  const key = (i: number) => (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2]
+  const out = s.split('')
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (s[i] === '.') continue
+      const k = key(i)
+      const cnt = [0, 0, 0, 0, 0]
+      for (let dy = -CLEAN_R; dy <= CLEAN_R; dy++) {
+        for (let dx = -CLEAN_R; dx <= CLEAN_R; dx++) {
+          const yy = y + dy, xx = x + dx
+          if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue
+          const j = yy * w + xx
+          if (s[j] === '.' || key(j) !== k) continue
+          cnt[Number(s[j])]++
+        }
+      }
+      let best = 0
+      for (let q = 1; q < 5; q++) if (cnt[q] > cnt[best]) best = q
+      if (cnt[best] > cnt[Number(s[i])]) out[i] = String(best)
+    }
+  }
+  return out.join('')
+}
+
+/**
+ * AI 명암 후보 결과 → 명암 제안 결과 모양(강도 1 = 그대로 · S1_CLEAN = 깔끔하게 · S1_SOFT = 약하게)으로 바꿈 — 미리보기·레이어 만들기를 v2와 같은 코드로 쓰려고.
+ * crop = 요청한 그림(같은 재질 = 같은 색을 알려고, '깔끔하게'에만 씀 — 없으면 그 버튼 없음). 형식 검사는 isValidShadeResult가 함(길이·글자·색).
+ */
+export function shadeGenToResult(j: ShadeGenJob, crop?: ShadeCrop): ShadeSuggestResult | null {
   const w = j.width ?? 0
   const h = j.height ?? 0
   if (typeof j.levels !== 'string' || j.levels.length !== w * h || !Array.isArray(j.materials)) return null
@@ -24,9 +58,16 @@ export function shadeGenToResult(j: ShadeGenJob): ShadeSuggestResult | null {
   }))
   // (12-02) '약하게' = 단계를 ±1로 자름(±2 → ±1). 후처리 시험(ml/scripts/s1_post.py)에서 눈에 띄게 차분해진 것이 이것뿐이라 화면 선택지로
   const soft = s.replace(/0/g, '1').replace(/4/g, '3')
+  const byStrength: Record<string, string> = { '1': s, [String(S1_SOFT)]: soft }
+  const strengths = [1]
+  if (crop && crop.width === w && crop.height === h && /^[0-4.]*$/.test(s)) {
+    byStrength[String(S1_CLEAN)] = cleanLevels(s, crop.rgba, w, h)
+    strengths.push(S1_CLEAN)
+  }
+  strengths.push(S1_SOFT)
   return {
     width: w, height: h, angle: j.angle ?? 0, outlinePixels: 0, levels, materials: j.materials,
-    model: j.model ?? '', version: 's1', strengths: [1, S1_SOFT], defaultStrength: 1, levelsByStrength: { '1': s, [String(S1_SOFT)]: soft },
+    model: j.model ?? '', version: 's1', strengths, defaultStrength: 1, levelsByStrength: byStrength,
   }
 }
 
