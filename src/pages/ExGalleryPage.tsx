@@ -7,6 +7,7 @@ import GalleryCreateModal from '../components/GalleryCreateModal'
 import { useEmailGate } from '../hooks/useEmailGate'
 import TagBlockMenu from '../components/TagBlockMenu'
 import GalleryTypeTabs from '../components/GalleryTypeTabs'
+import FeaturedArt from '../components/FeaturedArt'
 
 export default function ExGalleryPage() {
   const { blockedUserIds, blockedTags, loaded: blocksLoaded } = useBlockStore()
@@ -88,11 +89,20 @@ export default function ExGalleryPage() {
       {/* 히어로 — 검색 중이 아닐 때만 */}
       {!keyword && (
         <div className="relative rounded-xl overflow-hidden mx-8 mt-8 mb-16" style={{ aspectRatio: '21/9' }}>
+          {/* (12-02) 배경은 같은 그림을 흐리고 어둡게(분위기만), 작품 자체는 오른쪽 액자에 자르지 않고 통째로 */}
           {featured?.thumbnailUrl
-            ? <img src={featured.thumbnailUrl} alt={featured.title} className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
+            ? <img src={featured.thumbnailUrl} alt="" aria-hidden="true" className="w-full h-full object-cover scale-110"
+                style={{ filter: 'blur(28px) brightness(0.45)' }} />
             : <div className="w-full h-full" style={{ background: 'linear-gradient(135deg, #0a1628, #1a3a5c, #4a4abf)' }} />
           }
           <div className="absolute inset-0" style={{ background: 'linear-gradient(to right, rgba(0,0,0,0.7), transparent)' }} />
+          {featured?.thumbnailUrl && (
+            <Link to={`/gallery/${featured.postId}`} aria-label={`${featured.title} 작품 보기`}
+              className="hidden lg:flex absolute right-12 top-1/2 -translate-y-1/2 z-10 items-center justify-center p-6 rounded-2xl"
+              style={{ background: 'rgba(0,0,0,0.28)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <FeaturedArt key={featured.thumbnailUrl} src={featured.thumbnailUrl} alt={featured.title} maxW={600} maxH={360} />
+            </Link>
+          )}
           <div className="absolute inset-0 flex flex-col justify-end p-12">
             <span className="inline-flex w-fit items-center px-4 py-1.5 rounded-lg text-sm font-bold mb-4"
               style={{ background: 'var(--color-accent)', color: '#fff' }}>전용 갤러리</span>
