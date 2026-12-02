@@ -143,10 +143,11 @@ export const MENU_DEFS: MenuGroup[] = [
     id: MENU_GROUP_ID.DRAWING_GUIDE,
     label: { ko: 'AI 가이드', en: 'AI Guide' },
     items: [
-      { id: MENU_ACTION.AI_SHADE, label: { ko: '명암 가이드', en: 'Shading Guide' }, icon: 'contrast' },
-      { id: MENU_ACTION.AI_PALETTE, label: { ko: '색 팔레트 추천', en: 'Palette Suggestion' }, icon: 'palette' },
-      { id: MENU_ACTION.AI_TAG_COLOR, label: { ko: '태그로 색 찾기', en: 'Colors by Tags' }, icon: 'sell' },
-      { id: MENU_ACTION.AI_CONCEPT, label: { ko: '컨셉 도우미', en: 'Concept Helper' }, icon: 'lightbulb' },
+      // (12-02) 묶음대로: 색 · 명암 · 애니메이션 — 색의 태그·설명 방식은 AI 도우미 패널 안에서 고름(AI_TAG_COLOR·AI_CONCEPT 동작은 그대로 있음)
+      { id: MENU_ACTION.AI_PALETTE, label: { ko: '색 추천', en: 'Color Suggestion' }, icon: 'palette' },
+      { separator: true },
+      { id: MENU_ACTION.AI_SHADE, label: { ko: '명암 제안', en: 'Shading Suggestion' }, icon: 'contrast' },
+      { separator: true },
       { id: MENU_ACTION.AI_INBETWEEN, label: { ko: '중간 동작 제안', en: 'In-between Suggestion' }, icon: 'animation' },
       { id: MENU_ACTION.AI_ANIM_CHECK, label: { ko: '애니메이션 일관성 검사', en: 'Animation Consistency Check' }, icon: 'rule' },
       { id: MENU_ACTION.AI_ANIM_TIMING, label: { ko: '타이밍 점검', en: 'Timing Check' }, icon: 'timer' },

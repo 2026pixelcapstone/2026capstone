@@ -4,6 +4,7 @@ import { aiApi } from '../../api/aiApi'
 import { renderFrames } from '../../lib/editorExport'
 import { toast } from '../../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
+import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiZoomButton } from './ai/AiUi'
 
 interface Props {
   state: CanvasState
@@ -167,31 +168,69 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
     void run()
   }
 
-  // 미리보기: 앞 | 고른 후보 | 뒤
+  // (12-02) 고른 후보 그림을 한 번만 불러 둠(패널 미리보기·크게 보기가 같이 씀)
+  const [candImg, setCandImg] = useState<HTMLImageElement | null>(null)
   useEffect(() => {
-    const cv = viewRef.current
-    const side = sideRef.current
     const cand = cands[pick]
-    if (!cv || !side || !cand) return
+    if (!cand) { setCandImg(null); return }
+    let live = true
+    const im = new Image()
+    im.onload = () => { if (live) setCandImg(im) }
+    im.src = `data:image/png;base64,${cand.image}`
+    return () => { live = false }
+  }, [cands, pick])
+
+  /** 앞 | 후보 | 뒤를 한 캔버스에(칸이 뭉개지지 않게 정수 배율) */
+  const drawStrip = (cv: HTMLCanvasElement | null, maxW: number, maxH: number) => {
+    const side = sideRef.current
+    if (!cv || !side || !candImg) return
     const { width: w, height: h } = side.a
-    const scale = Math.max(1, Math.floor(100 / Math.max(w, h)))
-    cv.width = w * scale * 3 + 8
+    const scale = Math.max(1, Math.floor(Math.min(maxW / (w * 3 + 4), maxH / h)))
+    const gap = Math.max(4, scale * 2)
+    cv.width = w * scale * 3 + gap * 2
     cv.height = h * scale
     const ctx = cv.getContext('2d')!
     ctx.imageSmoothingEnabled = false
     ctx.clearRect(0, 0, cv.width, cv.height)
+    ctx.globalAlpha = 0.55
     ctx.drawImage(side.a, 0, 0, w * scale, h * scale)
-    ctx.drawImage(side.c, w * scale * 2 + 8, 0, w * scale, h * scale)
-    let live = true
-    const im = new Image()
-    im.onload = () => {
-      if (!live) return
-      ctx.imageSmoothingEnabled = false
-      ctx.drawImage(im, w * scale + 4, 0, w * scale, h * scale)
-    }
-    im.src = `data:image/png;base64,${cand.image}`
-    return () => { live = false }
-  }, [cands, pick])
+    ctx.drawImage(side.c, (w * scale + gap) * 2, 0, w * scale, h * scale)
+    ctx.globalAlpha = 1
+    ctx.drawImage(candImg, w * scale + gap, 0, w * scale, h * scale)
+  }
+  /** 한 장만 크게(재생용) */
+  const drawOne = (cv: HTMLCanvasElement | null, src: CanvasImageSource | null, w: number, h: number, maxW: number, maxH: number) => {
+    if (!cv || !src) return
+    const scale = Math.max(1, Math.floor(Math.min(maxW / w, maxH / h)))
+    cv.width = w * scale
+    cv.height = h * scale
+    const ctx = cv.getContext('2d')!
+    ctx.imageSmoothingEnabled = false
+    ctx.clearRect(0, 0, cv.width, cv.height)
+    ctx.drawImage(src, 0, 0, w * scale, h * scale)
+  }
+
+  useEffect(() => { drawStrip(viewRef.current, 320, 200) }, [candImg]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 크게 보기 — 나란히 보기 / 앞 → 후보 → 뒤 → 후보 반복 재생
+  const [bigOpen, setBigOpen] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(300)
+  const [tick, setTick] = useState(0)
+  const bigRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (!bigOpen || !playing) return
+    const t = setInterval(() => setTick((x) => x + 1), speed)
+    return () => clearInterval(t)
+  }, [bigOpen, playing, speed])
+  useEffect(() => {
+    if (!bigOpen) return
+    const side = sideRef.current
+    if (!playing) { drawStrip(bigRef.current, 860, 520); return }
+    if (!side) return
+    const seq = [side.a, candImg, side.c, candImg]
+    drawOne(bigRef.current, seq[tick % 4], side.a.width, side.a.height, 760, 520)
+  }, [bigOpen, playing, tick, candImg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const insert = () => {
     const cand = cands[pick]
@@ -201,75 +240,91 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
       return
     }
     const n = onInsert(pairIds[0], [{ pixelData: `data:image/png;base64,${cand.image}`, name: '가운데 프레임(AI 제안)' }])
-    if (n) toast.success('앞 프레임 바로 뒤에 넣었습니다. 고쳐서 쓰세요.')
+    if (n) {
+      toast.success('앞 프레임 바로 뒤에 넣었습니다. 고쳐서 쓰세요.')
+      setBigOpen(false)
+    }
   }
 
   const frameOpts = state.frames.map((_, i) => <option key={i} value={i}>프레임 {i + 1}</option>)
   const sec = progress ? Math.max(0, Math.round((now - progress.since) / 1000)) : 0
   const hasCands = cands.length > 0 && pairIds?.[0] === fa?.id && pairIds?.[1] === fc?.id
-  const label = state.frames.length < 2 ? '프레임이 2장 이상 필요'
-    : tooBig ? `캔버스 긴 변 ${MAX_SIDE}칸 이하만`
-      : hasCands ? '다른 후보 만들기' : '가운데 프레임 만들기'
+  const blocked = state.frames.length < 2 ? '프레임이 2장 이상 있어야 만들 수 있어요'
+    : tooBig ? `캔버스 긴 변 ${MAX_SIDE}칸 이하만 만들 수 있어요` : ''
+  const modelText = cands[pick] ? `${MODEL_LABEL[cands[pick].model] ?? cands[pick].model} · ${Math.round(cands[pick].elapsedMs / 1000)}초` : ''
+  const select = 'flex-1 h-9 px-2 rounded-lg border border-outline bg-surface text-xs text-on-surface'
 
   return (
-    <div className="p-3 rounded-lg bg-surface-container-low border border-outline space-y-3">
-      <p className="text-[11px] text-on-surface-variant leading-relaxed">
-        두 키프레임 사이 <b>가운데 한 장</b>을 AI가 그려 <b>제안</b>합니다. 작은·중간 동작(특히 사람 몸)에 맞춰 학습했고,
-        큰 동작은 잘 안 됩니다. 후보마다 결과가 꽤 달라서 <b>여러 개 중 고르는 게</b> 가장 잘 맞습니다(한 장 1~2분).
-      </p>
-      <div className="flex items-center gap-2 text-xs text-on-surface">
-        <select value={aIdx} onChange={(e) => setAIdx(Number(e.target.value))} aria-label="앞 키프레임" disabled={busy}
-          className="flex-1 p-1.5 rounded border bg-surface border-outline">{frameOpts}</select>
-        <span>→</span>
-        <select value={cIdx} onChange={(e) => setCIdx(Number(e.target.value))} aria-label="뒤 키프레임" disabled={busy}
-          className="flex-1 p-1.5 rounded border bg-surface border-outline">{frameOpts}</select>
-      </div>
-      <button type="button" onClick={runMany} disabled={busy || state.frames.length < 2 || tooBig}
-        className="w-full py-1.5 text-xs font-bold rounded-lg text-white bg-primary disabled:opacity-50">
-        {busy ? `만드는 중…${autoTotal > 0 ? ` (${Math.min(autoTotal, autoTotal - autoRef.current)}/${autoTotal})` : ''}`
-          : state.frames.length < 2 || tooBig ? label : `후보 ${AUTO_COUNT}개 한 번에 만들기(3~5분)`}
-      </button>
-      {!busy && state.frames.length >= 2 && !tooBig && (
-        <button type="button" onClick={() => { autoRef.current = 0; setAutoTotal(0); void run() }}
-          className="w-full py-1 text-[11px] rounded-lg border border-outline text-on-surface-variant hover:bg-surface-container">
-          {hasCands ? '후보 하나 더 만들기' : '하나만 만들기(1~2분)'}
-        </button>
-      )}
-
-      {progress && (
-        <div className="space-y-1" role="status" aria-live="polite">
-          <div className="h-1.5 rounded bg-surface overflow-hidden">
-            <div className="h-full bg-primary transition-all" style={{ width: `${Math.min(95, (sec / 120) * 100)}%` }} />
-          </div>
-          <p className="text-[11px] text-on-surface-variant">
-            {progress.status === 'sending' ? '보내는 중…'
-              : progress.status === 'queued' ? `차례를 기다리는 중(앞에 ${progress.ahead}개)…`
-                : '그리는 중…'} {sec}초 · 보통 1~2분
-          </p>
+    <div className="space-y-4">
+      <AiIntro title="중간 동작 제안" desc="고른 두 프레임 사이에 들어갈 한 장을 AI가 그려요. 작가가 손볼 초안으로 쓰세요." />
+      <AiCard>
+        <AiLabel>사이를 채울 두 프레임</AiLabel>
+        <div className="flex items-center gap-2">
+          <select value={aIdx} onChange={(e) => setAIdx(Number(e.target.value))} aria-label="앞 프레임" disabled={busy} className={select}>{frameOpts}</select>
+          <span className="text-on-surface-variant text-xs" aria-hidden="true">→ ? →</span>
+          <select value={cIdx} onChange={(e) => setCIdx(Number(e.target.value))} aria-label="뒤 프레임" disabled={busy} className={select}>{frameOpts}</select>
         </div>
+        {blocked && <p className="text-[11px] text-warning">{blocked}</p>}
+      </AiCard>
+      <div className="space-y-1.5">
+        <AiPrimary onClick={runMany} disabled={busy || !!blocked}>
+          {busy ? `만드는 중…${autoTotal > 0 ? ` (${Math.min(autoTotal, autoTotal - autoRef.current)}/${autoTotal})` : ''}` : `후보 ${AUTO_COUNT}개 만들기`}
+        </AiPrimary>
+        {!busy && !blocked && (
+          <AiSecondary onClick={() => { autoRef.current = 0; setAutoTotal(0); void run() }}>
+            {hasCands ? '후보 하나 더' : '하나만 만들기'}
+          </AiSecondary>
+        )}
+      </div>
+      {progress && (
+        <AiProgress sec={sec} pct={(sec / 120) * 100}
+          text={progress.status === 'sending' ? '보내는 중…'
+            : progress.status === 'queued' ? `차례를 기다리는 중 · 앞에 ${progress.ahead}개` : `그리는 중${autoTotal > 0 ? ` · 후보 ${Math.min(autoTotal, autoTotal - autoRef.current)}/${autoTotal}` : ''}`} />
       )}
 
       {hasCands && (
         <div className="space-y-2">
-          <canvas ref={viewRef} className="w-full rounded border border-outline bg-[repeating-conic-gradient(#ddd_0_25%,#fff_0_50%)] bg-[length:8px_8px]" style={{ imageRendering: 'pixelated' }} />
-          <div className="flex justify-between text-[10px] text-on-surface-variant"><span>앞</span><span>후보 {pick + 1}</span><span>뒤</span></div>
-          <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="후보">
-            {cands.map((cd, i) => (
-              <button key={i} type="button" role="radio" aria-checked={i === pick} onClick={() => setPick(i)}
-                className={`p-1 rounded border text-[10px] ${i === pick ? 'border-primary text-primary' : 'border-outline text-on-surface-variant'}`}>
-                <img src={`data:image/png;base64,${cd.image}`} alt={`후보 ${i + 1}`} className="w-full aspect-square object-contain bg-surface" style={{ imageRendering: 'pixelated' }} />
-                {i + 1}
-              </button>
-            ))}
+          <AiResultHead right={<AiCandPicker count={cands.length} pick={pick} onPick={setPick} />}>후보</AiResultHead>
+          <div className="relative rounded-xl bg-white p-3 pt-10 flex justify-center">
+            <canvas ref={viewRef} className="max-w-full" style={{ imageRendering: 'pixelated' }} aria-label={`앞 · 후보 ${pick + 1} · 뒤 미리보기`} role="img" />
+            <AiZoomButton onClick={() => { setPlaying(false); setBigOpen(true) }} />
           </div>
-          <button type="button" onClick={insert} disabled={busy}
-            className="w-full py-1.5 text-xs font-bold rounded-lg border border-primary text-primary disabled:opacity-50">프레임으로 넣기</button>
-          <p className="text-[10px] text-on-surface-variant">
-            모델 {MODEL_LABEL[cands[pick]?.model] ?? cands[pick]?.model} · {Math.round((cands[pick]?.elapsedMs ?? 0) / 1000)}초
-            {cands.length >= MAX_CANDIDATES && ' · 후보는 최근 4개까지 보여요'}
-          </p>
+          <div className="flex justify-between text-[10px] text-on-surface-variant px-1"><span>앞</span><span>후보 {pick + 1}</span><span>뒤</span></div>
+          <p className="text-[11px] text-on-surface-variant">{modelText}{cands.length >= MAX_CANDIDATES && ' · 후보는 최근 4개까지 보여요'}</p>
+          <AiPrimary onClick={insert} disabled={busy}>두 프레임 사이에 넣기</AiPrimary>
         </div>
       )}
+
+      <AiNotes>
+        <p>작은 동작(모양 변화·눈 깜빡임)에 잘 맞고, 팔·꼬리를 크게 돌리는 동작은 어색할 수 있어요.</p>
+        <p>후보마다 결과가 꽤 달라서 여러 개 중 고르는 게 좋아요. 한 장에 1~2분, 캔버스 긴 변 {MAX_SIDE}칸까지.</p>
+        <p>넣은 프레임은 '가운데 프레임(AI 제안)' 이름으로 앞 프레임 바로 뒤에 들어가요.</p>
+      </AiNotes>
+
+      <AiBigView open={bigOpen} onClose={() => setBigOpen(false)} title={`중간 동작 · 후보 ${pick + 1} / ${cands.length}`}
+        side={(<>
+          <AiLabel>후보 고르기</AiLabel>
+          {cands.map((cd, i) => (
+            <button key={i} type="button" aria-pressed={i === pick} onClick={() => setPick(i)}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-left text-xs ${i === pick ? 'border-primary bg-primary/20 text-on-surface' : 'border-outline text-on-surface-variant hover:bg-surface-container'}`}>
+              <span className="bg-white rounded-md p-1 flex"><img src={`data:image/png;base64,${cd.image}`} alt="" className="w-10 h-10 object-contain" style={{ imageRendering: 'pixelated' }} /></span>
+              후보 {i + 1} · {MODEL_LABEL[cd.model] ?? cd.model}
+            </button>
+          ))}
+          <div className="flex-1" />
+          <AiPrimary onClick={insert} disabled={busy}>이 후보를 사이에 넣기</AiPrimary>
+        </>)}>
+        <div className="rounded-xl bg-white p-4"><canvas ref={bigRef} style={{ imageRendering: 'pixelated' }} aria-label="크게 보기" role="img" /></div>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+          <button type="button" onClick={() => { setTick(0); setPlaying((p) => !p) }}
+            className="h-10 px-4 rounded-xl bg-primary text-white font-bold">{playing ? '■ 나란히 보기' : '▶ 앞 → 후보 → 뒤 재생'}</button>
+          <span className="text-on-surface-variant ml-2">속도</span>
+          {[{ ms: 600, label: '느리게' }, { ms: 300, label: '보통' }, { ms: 150, label: '빠르게' }].map((o) => (
+            <button key={o.ms} type="button" aria-pressed={speed === o.ms} onClick={() => setSpeed(o.ms)}
+              className={`h-8 px-3 rounded-lg border ${speed === o.ms ? 'border-primary bg-primary/20 text-on-surface' : 'border-outline text-on-surface-variant'}`}>{o.label}</button>
+          ))}
+        </div>
+      </AiBigView>
     </div>
   )
 }
