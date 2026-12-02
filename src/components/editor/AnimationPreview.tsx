@@ -89,7 +89,7 @@ export function AnimationPreview({
     };
     
     return(
-        <div className="px-4 pb-4 border-b shrink-0" style={{ borderColor: 'var(--color-outline)' }}>
+        <div className="px-4 pt-2 pb-4 border-b shrink-0" style={{ borderColor: 'var(--color-outline)' }}>
             <div className="flex h-10 items-center justify-start w-[calc(100%+2rem)] -mx-4 px-4 mb-3 gap-2">
                 <span className="text-[15px] font-bold tracking-tight shrink-0 whitespace-nowrap" style={{color: 'var(--color-on-surface-variant)'}}> 
                     애니메이션
