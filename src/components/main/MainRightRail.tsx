@@ -17,7 +17,7 @@ interface MainRightRailProps {
 }
 
 /** 공동 캔버스 실제 판 썸네일 — 칸 = 1픽셀로 그리고 CSS로 키움 */
-function CanvasThumb({ snap }: { snap: CanvasSnapshot }) {
+export function CanvasThumb({ snap }: { snap: CanvasSnapshot }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
