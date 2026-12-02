@@ -52,6 +52,15 @@ export function EditorFrameBar({
     deleteAnimationTag,
 }: FrameProps){
 
+    const contentTransitionStyle = {
+        opacity: showFramePanel ? 1 : 0,
+        visibility: showFramePanel ? 'visible' as const : 'hidden' as const,
+        transition: showFramePanel
+            ? 'opacity 120ms ease-out 60ms, visibility 0s'
+            : 'opacity 100ms ease-in, visibility 0s 100ms',
+        pointerEvents: showFramePanel ? 'auto' as const : 'none' as const,
+    };
+
     const [modalPos, setModalPos] = useState({ top: 0, left: 0 });
     const [detailFrameId, setDetailFrameId] = useState<string | null>(null);
     const frameListRef = useRef<HTMLDivElement>(null);
@@ -128,24 +137,24 @@ export function EditorFrameBar({
                 title="프레임 패널 접기 / 펼치기">
                 <span className="material-symbols-outlined text-xl w-9 flex-shrink-0">animation</span>
             </button>
-                {showFramePanel && 
-                    <span className="ml-2 min-w-0 truncate pr-2 text-xs font-bold" style={{ color: 'var(--color-on-surface-variant)' }} title={`프레임 ${frames.length}개`}>프레임 {frames.length}개</span>
-                }
+                <span className="ml-2 w-[115px] shrink-0 truncate pr-2 text-xs font-bold"
+                    aria-hidden={!showFramePanel}
+                    style={{ ...contentTransitionStyle, color: 'var(--color-on-surface-variant)' }}
+                    title={`프레임 ${frames.length}개`}>프레임 {frames.length}개</span>
             </div>
 
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden"
                 inert={!showFramePanel}
                 aria-hidden={!showFramePanel}
-                style={{
-                    visibility: showFramePanel ? 'visible' : 'hidden',
-                }}>
-                <div className="flex flex-col flex-1 min-h-0 min-w-0 w-full">
+                style={contentTransitionStyle}>
+                <div className="flex flex-col flex-1 min-h-0 w-[159px] shrink-0">
                 <div className='px-2 py-1.5 border-b flex items-center gap-1 min-w-0 overflow-hidden'
                     style={{ color: 'var(--color-on-surface-variant)', borderColor: 'var(--color-outline)' }} >
                     <button 
                         type="button" 
                         onClick={() => { 
                             setGroupByTag(value => !value); 
+                            clearDragPreview();
                             setDetailFrameId(null); 
                         }}
                         aria-pressed={groupByTag}
@@ -183,7 +192,7 @@ export function EditorFrameBar({
                         return(
                         <div
                             key = {frame.id}
-                            draggable
+                            draggable={!groupByTag}
                             tabIndex={isActive || (!activeFrameId && displayIndex === 0) ? 0 : -1}
                             aria-label={`프레임 ${index + 1}`}
                             aria-current={isActive ? 'true' : undefined}
@@ -212,6 +221,10 @@ export function EditorFrameBar({
                                 nextElement?.scrollIntoView({ block: 'nearest' });
                             }}
                             onDragStart={(e) => {
+                                if (groupByTag) {
+                                    e.preventDefault();
+                                    return;
+                                }
                                 handleFrameDragStart(e, index);
                                 setDraggedFrameId(frame.id);
                                 setDropTargetId(null);
@@ -219,6 +232,7 @@ export function EditorFrameBar({
                             }}
                             onDragEnd={clearDragPreview}
                             onDragOver={(e) => {
+                                if (groupByTag) return;
                                 handleDragOver(e);
                                 if (draggedFrameId) {
                                     e.dataTransfer.dropEffect = 'move';
@@ -226,6 +240,11 @@ export function EditorFrameBar({
                                 }
                             }}
                             onDrop={(e) => {
+                                if (groupByTag) {
+                                    e.preventDefault();
+                                    clearDragPreview();
+                                    return;
+                                }
                                 handleFrameDrop(e, index);
                                 clearDragPreview();
                             }}
