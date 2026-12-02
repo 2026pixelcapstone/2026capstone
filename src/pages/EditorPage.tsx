@@ -1416,8 +1416,10 @@ export default function EditorPage() {
             
             {activeRightTab === 'palette' &&(
               <>
-                {/* 팔레트 탭 — 전엔 머리글만 있고 비어 있었음(PR-F) */}
-                <PaletteTap />
+                {/* 팔레트 탭 — 내 팔레트·인기 팔레트로 빠르게 바꾸기(12-03) */}
+                <PaletteTap
+                  onApply={(colors, name) => applyPaletteFromBrowser(colors, 'replace', name)}
+                  onOpenBrowser={() => setPaletteBrowserOpen(true)} />
                 <EditorPalette
                   paletteColors={paletteColors}
                   fgColor = {fgColor}

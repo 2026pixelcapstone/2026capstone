@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { galleryApi, type GalleryPostSummary } from '../api/galleryApi'
 import { useBlockStore } from '../store/blockStore'
 import { useAuthStore } from '../store/authStore'
@@ -9,7 +9,18 @@ import TagBlockMenu from '../components/TagBlockMenu'
 import GalleryTypeTabs from '../components/GalleryTypeTabs'
 import FeaturedArt from '../components/FeaturedArt'
 
+/** 전용 갤러리 태그 거르기 — 작품 상세의 태그 링크(?tag=)도 여기로 옴 */
+const TAGS = ['전체', '애니메이션', '캐릭터', '몬스터', '아이템', '배경', '로봇', '귀여운']
+
 export default function ExGalleryPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTag = searchParams.get('tag') ?? '전체'
+  const handleTagSelect = (tag: string) => {
+    setKeyword('')
+    setInputValue('')
+    if (tag === '전체') setSearchParams({}, { replace: false })
+    else setSearchParams({ tag }, { replace: false })
+  }
   const { blockedUserIds, blockedTags, loaded: blocksLoaded } = useBlockStore()
   const { isLoggedIn } = useAuthStore()
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -26,7 +37,7 @@ export default function ExGalleryPage() {
   useEffect(() => {
     setPage(0)
     setArtworks([])
-  }, [sort, keyword])
+  }, [sort, keyword, activeTag])
 
   useEffect(() => {
     const fetch = async () => {
@@ -39,6 +50,10 @@ export default function ExGalleryPage() {
           const res = await galleryApi.search(keyword.trim(), { page, size: 9 })
           const filtered = res.data.data.content.filter(p => p.galleryType === 'DEDICATED')
           content = filtered
+          last = res.data.data.last
+        } else if (activeTag !== '전체') {
+          const res = await galleryApi.getByTag(activeTag, { page, size: 9, sort, type: 'DEDICATED' })
+          content = res.data.data.content
           last = res.data.data.last
         } else {
           const res = await galleryApi.getList({ type: 'DEDICATED', page, size: 9, sort })
@@ -55,7 +70,7 @@ export default function ExGalleryPage() {
       }
     }
     fetch()
-  }, [page, sort, keyword])
+  }, [page, sort, keyword, activeTag])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -128,7 +143,20 @@ export default function ExGalleryPage() {
 
         {/* 필터 바 + 검색창 (항상 표시) */}
         <div className="flex items-center gap-4 flex-wrap">
-          {/* 왼쪽: 검색 중이면 결과 카운트, 아니면 빈 공간 */}
+          {/* 왼쪽: 검색 중이면 결과 카운트, 아니면 태그 */}
+          {!keyword && (
+            <div className="flex gap-3 flex-wrap">
+              {TAGS.map(tag => (
+                <button key={tag} type="button" onClick={() => handleTagSelect(tag)}
+                  className="px-6 py-2.5 rounded-full text-sm font-bold transition-colors"
+                  style={activeTag === tag
+                    ? { background: 'var(--color-accent)', color: '#fff' }
+                    : { background: 'var(--color-surface-container)', color: 'var(--color-on-surface-variant)', border: '1px solid var(--color-outline)' }}>
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
           {keyword && (
             <p className="text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
               <span style={{ color: 'var(--color-on-surface)' }}>"{keyword}"</span> 검색 결과&nbsp;

@@ -1,3 +1,4 @@
+import { toast } from '../../store/toastStore'
 import { useEffect, useState } from 'react';
 import {SaveModelData} from '../../type/editor';
 
@@ -43,7 +44,7 @@ export default function EditorSaveProjectModal({
     const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!title.trim()) {
-        alert('프로젝트 이름을 입력해주세요.');
+        toast.error('프로젝트 이름을 입력해주세요.');
         return;
         }
 

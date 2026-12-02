@@ -37,6 +37,14 @@ function snapRange(a: Point, b: Point, g: number): [Point, Point] {
     return [{ x: snapStart(lo.x, g), y: snapStart(lo.y, g) }, { x: snapEnd(hi.x, g), y: snapEnd(hi.y, g) }];
 }
 
+/** 두 그림이 칸 하나까지 같은지(이동 이어 하기 판단용) */
+function sameImage(a: ImageData, b: ImageData) {
+    if (a.width !== b.width || a.height !== b.height) return false;
+    const x = new Uint32Array(a.data.buffer), y = new Uint32Array(b.data.buffer);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+}
+
 function isTyping(t: EventTarget | null) {
     const el = t as HTMLElement | null;
     if (!el) return false;
@@ -56,7 +64,14 @@ export function useSelection(p: UseSelection) {
     const [selection, setSelectionState] = useState<Selection | null>(null);
     const [draft, setDraft] = useState<{ kind: 'rect'; a: Point; b: Point } | { kind: 'lasso'; pts: Point[] } | null>(null);
     const clip = useRef<Clip | null>(null);
-    const moving = useRef<{ ctx: CanvasRenderingContext2D; base: ImageData; float: HTMLCanvasElement; fx: number; fy: number; start: Point; sel: Selection; layerId: string; frameId: string; dx: number; dy: number } | null>(null);
+    // 이동 중인 것: float = 들어 올린 칸(원래 자리 fx·fy), base = 들어낸 뒤 레이어, t0 = 이번 끌기 전까지 옮긴 양, sel0 = 처음 선택
+    const moving = useRef<{ ctx: CanvasRenderingContext2D; base: ImageData; float: HTMLCanvasElement; fx: number; fy: number; tx0: number; ty0: number; start: Point; sel0: Selection; hadSel: boolean; layerId: string; frameId: string; dx: number; dy: number } | null>(null);
+    /**
+     * 놓은 뒤에도 들고 있던 그림을 기억(12-03) — 캔버스 밖으로 나갔다 돌아와도 잘리지 않게.
+     * 다음 이동이 같은 레이어·같은 선택이고, 그 사이 레이어 내용이 그대로(after와 같음)일 때만 이어서 씀.
+     * 그리기·되돌리기·선택 해제 등으로 달라지면 버리고 지금 화면에서 새로 들어 올림(= 밖으로 나간 칸은 그때 확정).
+     */
+    const floating = useRef<{ base: ImageData; float: HTMLCanvasElement; fx: number; fy: number; tx: number; ty: number; sel0: Selection; hadSel: boolean; layerId: string; frameId: string; after: ImageData; selAfter: Selection | null } | null>(null);
     const [moveOffset, setMoveOffset] = useState<{ dx: number; dy: number } | null>(null);
 
     const setSelection = useCallback((s: Selection | null) => {
@@ -90,13 +105,24 @@ export function useSelection(p: UseSelection) {
         if (activeTool === 'move') {
             const ctx = layerCtx();
             if (!ctx || !activeFrameId || !activeLayerId) return;
+            const f = floating.current;
+            if (f && f.layerId === activeLayerId && f.frameId === activeFrameId && f.selAfter === selectionRef.current
+                && sameImage(ctx.getImageData(0, 0, state.width, state.height), f.after)) {
+                // 지난 이동에서 이어서 — 캔버스 밖으로 나갔던 칸도 그대로 들고 있음
+                moving.current = { ctx, base: f.base, float: f.float, fx: f.fx, fy: f.fy, tx0: f.tx, ty0: f.ty, start: pos, sel0: f.sel0, hadSel: f.hadSel,
+                    layerId: activeLayerId, frameId: activeFrameId, dx: 0, dy: 0 };
+                setMoveOffset({ dx: 0, dy: 0 });
+                return;
+            }
+            floating.current = null;
+            const hadSel = !!selectionRef.current;
             const sel = selectionRef.current ?? fullSelection(state.width, state.height);
             if (!sel) return;
             const { canvas, x, y } = extractSelection(ctx, sel);
             clearSelection(ctx, sel);
             const base = ctx.getImageData(0, 0, state.width, state.height);
             ctx.drawImage(canvas, x, y);
-            moving.current = { ctx, base, float: canvas, fx: x, fy: y, start: pos, sel, layerId: activeLayerId, frameId: activeFrameId, dx: 0, dy: 0 };
+            moving.current = { ctx, base, float: canvas, fx: x, fy: y, tx0: 0, ty0: 0, start: pos, sel0: sel, hadSel, layerId: activeLayerId, frameId: activeFrameId, dx: 0, dy: 0 };
             setMoveOffset({ dx: 0, dy: 0 });
         }
     }, [activeTool, layerCtx, activeFrameId, activeLayerId, selectionRef, state.width, state.height, setSelection, p.wandOptions]);
@@ -115,7 +141,7 @@ export function useSelection(p: UseSelection) {
         if (dx === m.dx && dy === m.dy) return;
         m.dx = dx; m.dy = dy;
         m.ctx.putImageData(m.base, 0, 0);
-        m.ctx.drawImage(m.float, m.fx + dx, m.fy + dy);
+        m.ctx.drawImage(m.float, m.fx + m.tx0 + dx, m.fy + m.ty0 + dy);
         p.redrawLayer(m.layerId);
         setMoveOffset({ dx, dy });
     }, [draft, gridSnap, gridSize, p]);
@@ -140,13 +166,17 @@ export function useSelection(p: UseSelection) {
         if (!m) return;
         moving.current = null;
         setMoveOffset(null);
+        const tx = m.tx0 + m.dx, ty = m.ty0 + m.dy;
         if (m.dx !== 0 || m.dy !== 0) {
             p.commitLayerChanges(m.frameId, m.layerId);
-            // 레이어 전체를 옮긴 경우(선택 없음)는 선택을 만들지 않음
-            if (selectionRef.current) setSelection(shiftSelection(m.sel, m.dx, m.dy));
+            // 레이어 전체를 옮긴 경우(선택 없음)는 선택을 만들지 않음. 선택은 처음 모양에서 총 이동량만큼(밖으로 나간 칸은 화면에서만 빠짐)
+            const selAfter = m.hadSel ? shiftSelection(m.sel0, tx, ty) : null;
+            if (m.hadSel) setSelection(selAfter);
+            floating.current = { base: m.base, float: m.float, fx: m.fx, fy: m.fy, tx, ty, sel0: m.sel0, hadSel: m.hadSel, layerId: m.layerId, frameId: m.frameId,
+                after: m.ctx.getImageData(0, 0, state.width, state.height), selAfter: m.hadSel ? selAfter : null };
         } else {
             m.ctx.putImageData(m.base, 0, 0);
-            m.ctx.drawImage(m.float, m.fx, m.fy);
+            m.ctx.drawImage(m.float, m.fx + tx, m.fy + ty);
             p.redrawLayer(m.layerId);
         }
     }, [draft, gridSnap, gridSize, state.width, state.height, setSelection, selectionRef, p]);

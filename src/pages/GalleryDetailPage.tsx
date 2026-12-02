@@ -7,7 +7,7 @@ import { useBlockStore } from '../store/blockStore'
 import { toast } from '../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../lib/errorUtils'
 import { downloadFileForced } from '../lib/download'
-import Dropdown from '../components/GalleryDetailDropdown';
+import { paletteApi } from '../api/paletteApi'
 import GalleryCreateModal from '../components/GalleryCreateModal'
 import ChallengeEntryCard from '../components/challenge/ChallengeEntryCard'
 import PixelFitImage from '../components/PixelFitImage'
@@ -46,8 +46,9 @@ export default function GalleryDetailPage() {
   const lightboxCloseRef = useRef<HTMLButtonElement>(null)
   const lastFocusedRef = useRef<HTMLElement | null>(null)
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isInternalDraw, setIsInternalDraw] = useState(false);
+  const [imageSize, setImageSize] = useState<{ w: number; h: number } | null>(null)   // 자유 갤러리 사진 실제 크기(해상도 표시)
+  const [savedPaletteId, setSavedPaletteId] = useState<number | null>(null)          // '내 팔레트로 저장' 결과
+  const [savingPalette, setSavingPalette] = useState(false)
   const viewCountedRef = useRef<number | null>(null)
 
   // 데이터 조회
@@ -69,7 +70,8 @@ export default function GalleryDetailPage() {
         setPost(cachedLike !== undefined ? { ...postData, isLiked: cachedLike } : postData);
         setZoom(fitZoom(postData.canvasWidth, postData.canvasHeight));
         setComments(commentsRes.data.data.content);
-        setIsInternalDraw(postData.galleryType === 'DEDICATED');
+        setImageSize(null)
+        setSavedPaletteId(null)
       } catch (err) {
         if (cancelled) return;
         const status = getErrorStatus(err)
@@ -188,13 +190,35 @@ export default function GalleryDetailPage() {
     }
   }
 
-  const handleShowInfo = () => {
-      if (isInternalDraw) {
-          alert("PixelPilot 인증 데이터를 포함한 상세 정보를 띄웁니다.");
-      } else {
-          alert("일반 파일 사양을 띄웁니다.");
-      }
-  };
+  // 공유 — 지금 주소를 복사(브라우저가 막으면 주소를 보여 줌)
+  const handleShare = () => {
+    const url = window.location.href
+    navigator.clipboard?.writeText(url)
+      .then(() => toast.success('작품 링크를 복사했어요.'))
+      .catch(() => toast.info(url))
+  }
+
+  // 전용 작품 팔레트 — 전체 색 복사 / 내 팔레트로 저장(커뮤니티 팔레트, 에디터에서 불러오기 가능)
+  const copyAllColors = (colors: string[]) => {
+    navigator.clipboard?.writeText(colors.join(' '))
+      .then(() => toast.success(`${colors.length}색을 복사했어요.`))
+      .catch(() => {})
+  }
+  const savePalette = async (colors: string[]) => {
+    if (!post || savingPalette) return
+    if (!isLoggedIn) { navigate('/login', { state: { from: `/gallery/${post.postId}` } }); return }
+    setSavingPalette(true)
+    try {
+      const name = (post.palette?.name || `${post.title} 팔레트`).slice(0, 50)
+      const res = await paletteApi.create({ name, description: `작품 '${post.title}'에서 가져온 색`.slice(0, 500), colors })
+      setSavedPaletteId(res.data.data.paletteId)
+      toast.success('내 팔레트에 저장했어요. 에디터에서 바로 쓸 수 있어요.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, '팔레트를 저장하지 못했습니다.'))
+    } finally {
+      setSavingPalette(false)
+    }
+  }
 
   // .ppit 원본 다운로드 — 공용 downloadFileForced(캐시 우회 + blob 강제 저장 + 빈 탭 선점 폴백) 사용.
   // 기존 인라인 대비 개선: 실패 시 window.open이 사용자 활성화 만료로 팝업 차단되던 잠재 이슈 해소(빈 탭 선점).
@@ -274,7 +298,12 @@ export default function GalleryDetailPage() {
   // 정보 그리드 항목 (캔버스 정보는 토글에 따라)
   const infoItems: [string, string][] = [
     ...(showCanvasInfo
-      ? [['해상도', post.canvasWidth && post.canvasHeight ? `${post.canvasWidth} × ${post.canvasHeight}` : '-'] as [string, string]]
+      ? (() => {
+          // 전용 = 캔버스 크기, 자유 = 사진 실제 크기(읽기 전·실패면 칸을 숨김)
+          const w = isDedicated ? post.canvasWidth : imageSize?.w
+          const h = isDedicated ? post.canvasHeight : imageSize?.h
+          return w && h ? [['해상도', `${w} × ${h}`] as [string, string]] : []
+        })()
       : []),
     ['갤러리 유형', post.galleryType === 'FREE' ? '자유 갤러리' : '전용 갤러리'],
     ['공개 범위', post.visibility === 'PUBLIC' ? '전체 공개' : post.visibility === 'PRIVATE' ? '비공개' : '링크 공유'],
@@ -302,6 +331,7 @@ export default function GalleryDetailPage() {
                 className="cursor-zoom-in" aria-label="사진 크게 보기">
                 {activeImage && (
                   <PixelFitImage src={activeImage} target={VIEW_TARGET} alt={post.title}
+                    onLoad={(e) => { if (safeImageIdx === 0) setImageSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }) }}
                     className="max-w-full rounded-lg shadow-[0_0_80px_color-mix(in srgb, var(--color-primary) 25%, transparent)]"
                     style={{ maxHeight: 600, objectFit: 'contain' }} />
                 )}
@@ -350,8 +380,6 @@ export default function GalleryDetailPage() {
                   style={{ width: (post.canvasWidth ?? 64) * zoom, height: (post.canvasHeight ?? 64) * zoom, background: 'linear-gradient(135deg, #0a1628, #1a3a5c, var(--color-primary))' }} />
               )
             }
-            <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-xs text-white"
-              style={{ background: 'rgba(0,0,0,0.6)' }}>{zoom * 100}%</span>
             {isAnimated && (
               <span className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-white"
                 style={{ background: 'rgba(240,136,62,0.85)' }}>
@@ -359,13 +387,14 @@ export default function GalleryDetailPage() {
                 애니메이션
               </span>
             )}
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1 px-3 py-1.5 rounded-xl"
+            {/* 확대 조절 — 그림을 가리지 않게 그림 아래 */}
+            <div className="mt-4 mx-auto w-fit flex items-center gap-1 px-3 py-1.5 rounded-xl"
               style={{ background: 'rgba(0,0,0,0.6)' }}>
-              <button onClick={() => setZoom(z => Math.max(1, z - 1))} className="text-white">
+              <button type="button" onClick={() => setZoom(z => Math.max(1, z - 1))} className="text-white" aria-label="축소">
                 <span className="material-symbols-outlined text-sm">remove</span>
               </button>
               <span className="text-white text-xs px-2">{zoom * 100}%</span>
-              <button onClick={() => setZoom(z => Math.min(maxZoom, z + 1))} className="text-white">
+              <button type="button" onClick={() => setZoom(z => Math.min(maxZoom, z + 1))} className="text-white" aria-label="확대">
                 <span className="material-symbols-outlined text-sm">add</span>
               </button>
             </div>
@@ -395,25 +424,10 @@ export default function GalleryDetailPage() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
-                <button onClick = {() => setIsMenuOpen(!isMenuOpen)}
-                  className="p-2 rounded-xl hover:bg-surface-container-low transition-colors" 
-                  style={{color: 'var(--color-on-surface-variant)'}}>
-                  <span className="material-symbols-outlined">more_horiz</span>
-                </button>
-                {/* 드롭다운 컴포넌트 활용 */}
-                <Dropdown isOpen = {isMenuOpen} 
-                  isInternal = {isInternalDraw} // 전용 갤러리 여부
-                  onClose = {() => setIsMenuOpen(false)}
-                  onInfoClick={handleShowInfo}>
-                </Dropdown>
-            </div>
-
-            <button type="button" className="p-2 rounded-xl hover:bg-surface-container-low transition-colors" style={{ color: 'var(--color-on-surface-variant)' }}>
-              <span className="material-symbols-outlined">share</span>
-            </button>
-            <button type="button" className="p-2 rounded-xl hover:bg-surface-container-low transition-colors" style={{ color: 'var(--color-on-surface-variant)' }}>
-              <span className="material-symbols-outlined">flag</span>
+            <button type="button" onClick={handleShare} title="링크 복사" aria-label="작품 링크 복사"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm hover:bg-surface-container-low transition-colors" style={{ color: 'var(--color-on-surface-variant)' }}>
+              <span className="material-symbols-outlined text-base">share</span>
+              공유
             </button>
             {/* 작성자 본인만 수정/삭제 버튼 표시 */}
             {isLoggedIn && user?.userId === post.authorId && (
@@ -458,7 +472,7 @@ export default function GalleryDetailPage() {
                     style={isTagBlocked(tag)
                       ? { background: 'color-mix(in srgb, var(--color-error) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--color-error) 30%, transparent)' }
                       : { background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)' }}>
-                    <Link to={`/gallery/free?tag=${encodeURIComponent(tag)}`}
+                    <Link to={`/gallery/${isDedicated ? 'exclusive' : 'free'}?tag=${encodeURIComponent(tag)}`}
                       className="pl-3 pr-1 py-1 text-sm hover:underline transition-colors"
                       style={{ color: isTagBlocked(tag) ? 'var(--color-error)' : 'var(--color-on-surface-variant)' }}>
                       #{tag}
@@ -626,16 +640,29 @@ export default function GalleryDetailPage() {
                   />
                 ))}
               </div>
-              {/* "이 팔레트 가져오기"는 에디터 연동(Phase ④) 필요 → 준비 중 */}
-              <button
-                type="button"
-                disabled
-                title="에디터 연동 준비 중"
-                className="w-full mt-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 opacity-40 cursor-not-allowed"
-                style={{ background: 'var(--color-surface-container-low)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface-variant)' }}>
-                <span className="material-symbols-outlined text-base">download_for_offline</span>
-                이 팔레트 가져오기 (준비 중)
-              </button>
+              <div className="grid grid-cols-2 gap-2 mt-4">
+                <button type="button" onClick={() => copyAllColors(paletteColors)}
+                  className="py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-surface-container-high transition-colors"
+                  style={{ background: 'var(--color-surface-container-low)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface-variant)' }}>
+                  <span className="material-symbols-outlined text-base">content_copy</span>
+                  색 코드 복사
+                </button>
+                {savedPaletteId ? (
+                  <Link to={`/editor?palette=${savedPaletteId}`}
+                    className="py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 hover:opacity-90"
+                    style={{ background: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
+                    <span className="material-symbols-outlined text-base">brush</span>
+                    에디터에서 쓰기
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => savePalette(paletteColors)} disabled={savingPalette}
+                    className="py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+                    style={{ background: 'var(--color-primary)', color: 'var(--color-on-primary)' }}>
+                    <span className="material-symbols-outlined text-base">bookmark_add</span>
+                    {savingPalette ? '저장 중...' : '내 팔레트로 저장'}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

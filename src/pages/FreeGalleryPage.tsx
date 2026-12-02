@@ -9,7 +9,7 @@ import TagBlockMenu from '../components/TagBlockMenu'
 import GalleryTypeTabs from '../components/GalleryTypeTabs'
 import FeaturedArt from '../components/FeaturedArt'
 
-const TAGS = ['전체', '풍경', '인물', '아이소메트릭', '애니메이션', '판타지', '사이버펑크', '귀여운']
+const TAGS = ['전체', '풍경', '인물', '동물', '판타지', '아이템', '배경', '귀여운']
 
 export default function FreeGalleryPage() {
   const { blockedUserIds, blockedTags, loaded: blocksLoaded } = useBlockStore()
