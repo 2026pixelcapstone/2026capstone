@@ -56,7 +56,7 @@ import ShadeSuggestPanel from '../components/editor/ShadeSuggestPanel'
 import AnimCheckPanel from '../components/editor/AnimCheckPanel'
 import AnimTimingPanel from '../components/editor/AnimTimingPanel'
 import InbetweenPanel from '../components/editor/InbetweenPanel'
-import AiPanelShell from '../components/editor/ai/AiPanelShell'
+import AiPanelShell, { AI_GROUP_OF } from '../components/editor/ai/AiPanelShell'
 import AiColorPanel from '../components/editor/ai/AiColorPanel'
 import { EditorRightSideBar } from '../components/editor/EditorRightSideBar'
 import { EditorPalette } from '../components/editor/EditorPalette'
@@ -539,6 +539,18 @@ export default function EditorPage() {
       setOpenProjectModalOpen(false);
     }
   }, [tabs, setOpenProjectModalOpen])
+
+  // ── (12-02) 메인 'AI 도우미' 카드에서 진입: ?ai=<기능> → 그 기능으로 AI 패널 열기(파라미터는 바로 지움) ──
+  useEffect(() => {
+    const raw = searchParams.get('ai')
+    if (!raw) return
+    if (Object.prototype.hasOwnProperty.call(AI_GROUP_OF, raw)) setAiTool(raw as AiTool)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('ai')
+      return next
+    }, { replace: true })
+  }, [searchParams, setSearchParams])
 
   // ── 커뮤니티 팔레트에서 진입: ?palette=<id> → 에디터 팔레트를 그 팔레트로 교체 ──
   useEffect(() => {
