@@ -5,7 +5,7 @@ import { toast } from '../../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
 import {
   SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
-  isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
+  agreeWithQuick, isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
 import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiSeg, AiZoomButton } from './ai/AiUi'
 
@@ -87,6 +87,30 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
   const genRef = useRef(0)                // 패널이 사라지면 늘려서 기다리던 결과를 버림
   const pendingRef = useRef<PendingGen | null>(null)
   const [cands, setCands] = useState<ShadeSnapshot[]>([])   // AI 명암 후보 목록(같은 그림 기준)
+  // (12-03) AI 명암을 '빠른 명암과 같은 쪽인 칸만'으로 줄이는 데 쓰는 빠른 명암 — 같은 그림·빛이면 한 번만 받아 후보끼리 나눠 씀
+  const quickRef = useRef<{ key: string; p: Promise<ShadeSuggestResult | null> } | null>(null)
+  const getQuick = (base: GenBase): Promise<ShadeSuggestResult | null> => {
+    const key = `${base.angle}|${base.crop.dataUrl}`
+    if (quickRef.current?.key === key) return quickRef.current.p
+    const ask = () => aiApi.suggestShade({ imageBase64: base.crop.dataUrl, angle: base.angle })
+    const p = (async () => {
+      try {
+        let res
+        try { res = await ask() } catch (e) {
+          if (getErrorStatus(e) !== 429) throw e
+          await new Promise((r) => setTimeout(r, 5500))   // 빠른 명암은 같은 사람 5초에 한 번 — 한 번만 기다렸다 다시
+          res = await ask()
+        }
+        const d = res.data?.data
+        return isValidShadeResult(d, base.crop.width, base.crop.height) ? d : null
+      } catch {
+        return null
+      }
+    })()
+    quickRef.current = { key, p }
+    void p.then((d) => { if (!d && quickRef.current?.p === p) quickRef.current = null })   // 실패는 다음에 다시 받게
+    return p
+  }
 
   useEffect(() => () => { genRef.current++ }, [])
 
@@ -220,11 +244,16 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
         continue
       }
       pendingRef.current = null             // 끝남(성공·실패) — 다음은 새 작업
-      const data = j.status === 'done' ? shadeGenToResult(j) : null
-      if (!data || !isValidShadeResult(data, p.crop.width, p.crop.height)) {
+      const s1 = j.status === 'done' ? shadeGenToResult(j) : null
+      if (!s1 || !isValidShadeResult(s1, p.crop.width, p.crop.height)) {
         toast.error('AI 명암 후보를 만들지 못했습니다. 다시 시도해 주세요.')
         return null
       }
+      // (12-03) 빠른 명암과 같은 쪽인 칸만 남김(과한 명암 줄이기). 빠른 명암을 못 받으면 원래 AI 명암 그대로
+      const quick = await getQuick(p)
+      if (!alive()) return null
+      if (!quick) toast.info('빠른 명암을 받지 못해 이번 후보는 줄이지 않은 AI 명암으로 보여 드려요.')
+      const data = quick ? agreeWithQuick(s1, quick) : s1
       return { crop: p.crop, data, frameId: p.frameId, canvasW: p.canvasW, canvasH: p.canvasH, angle: p.angle, source: 's1' }
     }
   }
@@ -361,6 +390,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
 
       <AiNotes>
         <p>AI 명암은 1분 안팎 걸리고 누를 때마다 결과가 달라요. 그림 부분 긴 변 {SHADE_GEN_MAX_SIDE}칸까지예요.</p>
+        <p>AI 명암은 과하지 않게, 빠른 명암과 같은 쪽(둘 다 그늘·둘 다 밝음)인 칸만 남겨요.</p>
         <p>빠른 명암은 바로 나오고 {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE}칸까지, 같은 사람은 5초에 한 번 받을 수 있어요.</p>
         <p>결과는 요청한 순간의 그림 기준이에요. 그 뒤에 그림을 고쳤다면 다시 받아 주세요.</p>
       </AiNotes>
