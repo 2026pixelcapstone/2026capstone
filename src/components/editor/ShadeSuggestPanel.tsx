@@ -4,7 +4,7 @@ import { aiApi, type ShadeSuggestResult } from '../../api/aiApi'
 import { toast } from '../../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
 import {
-  S1_CLEAN, S1_SOFT, SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
+  SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
   isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
 
@@ -31,8 +31,6 @@ const DIRECTIONS: { angle: number | null; arrow: string; label: string }[] = [
 const PREVIEW_BOX = 280   // 미리보기 최대 한 변(px)
 /** 서버 강도(모델이 정한 명암 양에 곱하는 값) → 화면 이름 */
 const STRENGTH_LABEL: Record<string, string> = { '0.3': '적게', '0.5': '보통', '0.7': '많게', '1': '최대' }
-/** AI 명암 후보 강도 이름 — 1 = 모델이 그린 그대로, S1_SOFT = 단계를 ±1로 자른 것 */
-const S1_STRENGTH_LABEL: Record<string, string> = { '1': '그대로', [String(S1_CLEAN)]: '깔끔하게', [String(S1_SOFT)]: '약하게' }
 
 /** 요청 시점 기준 결과 — 이후 그림을 고쳐도 이 그림 기준으로 추가 */
 interface ShadeSnapshot {
@@ -216,7 +214,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
         continue
       }
       pendingRef.current = null             // 끝남(성공·실패) — 다음은 새 작업
-      const data = j.status === 'done' ? shadeGenToResult(j, p.crop) : null
+      const data = j.status === 'done' ? shadeGenToResult(j) : null
       if (!data || !isValidShadeResult(data, p.crop.width, p.crop.height)) {
         toast.error('AI 명암 후보를 만들지 못했습니다. 다시 시도해 주세요.')
         return null
@@ -248,7 +246,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
         setLoading(false)
         setCands((xs) => [...xs, s])
         setSnap(s)
-        setStrength(1)
+        setStrength(s.data.defaultStrength)
         setShowOriginal(false)
       }
     } catch (e) {
@@ -355,7 +353,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
                   key={i}
                   type="button"
                   aria-pressed={snap === c}
-                  onClick={() => { reqIdRef.current++; setLoading(false); setSnap(c); setStrength(1); setShowOriginal(false) }}
+                  onClick={() => { reqIdRef.current++; setLoading(false); setSnap(c); setStrength(c.data.defaultStrength); setShowOriginal(false) }}
                   className="flex-1 py-1 text-[11px] font-bold rounded border"
                   style={snap === c
                     ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
@@ -387,8 +385,8 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
             <canvas ref={previewRef} style={{ imageRendering: 'pixelated', maxWidth: '100%' }}
               aria-label={showOriginal ? '원본 미리보기' : '명암 제안 미리보기'} role="img" />
           </div>
-          <div className="text-[11px] mb-1 text-on-surface-variant">명암 양</div>
-          <div className="flex gap-1 mb-2">
+          {snap.data.strengths.length > 1 && <div className="text-[11px] mb-1 text-on-surface-variant">명암 양</div>}
+          {snap.data.strengths.length > 1 && <div className="flex gap-1 mb-2">
             {snap.data.strengths.map((s) => (
               <button
                 key={s}
@@ -400,10 +398,10 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
                   ? { borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }
                   : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
               >
-                {(snap.source === 's1' ? S1_STRENGTH_LABEL : STRENGTH_LABEL)[String(s)] ?? `${Math.round(s * 100)}%`}
+                {STRENGTH_LABEL[String(s)] ?? `${Math.round(s * 100)}%`}
               </button>
             ))}
-          </div>
+          </div>}
           <button
             type="button"
             onClick={handleAdd}
