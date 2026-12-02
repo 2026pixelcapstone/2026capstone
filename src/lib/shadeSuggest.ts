@@ -155,3 +155,28 @@ export function rgbaToCanvas(rgba: Uint8ClampedArray, w: number, h: number): HTM
   c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0)
   return c
 }
+
+/**
+ * (12-03) AI 명암 = S1(±1) 중 빠른 명암(v2 기본 강도)과 같은 쪽(둘 다 그늘 · 둘 다 밝음)인 칸만 남김.
+ * 근거: 사용자 블라인드 판정 — g71·g72(23장) 지금 S1 '너무 과함' 12번·이 방식 '가장 나음' 7번, g73(23장) 이 방식 14 : 빠른 명암 그대로 4.
+ * 형태가 다르면(크기 안 맞음) S1을 그대로 돌려줌.
+ */
+export function agreeWithQuick(s1: ShadeSuggestResult, quick: ShadeSuggestResult): ShadeSuggestResult {
+  const a = s1.levelsByStrength[String(s1.defaultStrength)]
+  const b = quick.levelsByStrength[String(quick.defaultStrength)]
+  if (!a || !b || a.length !== b.length || s1.width !== quick.width || s1.height !== quick.height) return s1
+  let out = ''
+  for (let i = 0; i < a.length; i++) {
+    const ca = a[i]
+    if (ca === '.') { out += '.'; continue }
+    const sa = Number(ca) - 2
+    const sb = b[i] === '.' ? 0 : Number(b[i]) - 2
+    out += sa !== 0 && Math.sign(sa) === Math.sign(sb) ? ca : '2'
+  }
+  const w = s1.width
+  const levels = Array.from({ length: s1.height }, (_, y) => Array.from({ length: w }, (_, x) => {
+    const c = out[y * w + x]
+    return c === '.' ? null : Number(c) - 2
+  }))
+  return { ...s1, levels, levelsByStrength: { [String(s1.defaultStrength)]: out } }
+}
