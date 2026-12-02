@@ -46,6 +46,8 @@ import PaymentSuccessPage from '../pages/PaymentSuccessPage'
 import PaymentFailPage from '../pages/PaymentFailPage'
 import SettlementManagementPage from '../admin/page/SettlementManagementPage'
 import AdminAuditLogPage from '../admin/page/AdminAuditLogPage'
+import ChallengeTopicPage from '../admin/page/ChallengeTopicPage'
+import CanvasAdminPage from '../admin/page/CanvasAdminPage'
 import EditorTechSettingPage from '../admin/page/EditorTechSettingPage'
 import SystemNotificationPage from '../admin/page/SystemNotificationPage'
 
@@ -105,6 +107,8 @@ export default function App() {
       <Route element = {<ProtectedRoute allowedRoles={['ROLE_ADMIN']} />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path='/admin/challenge-topics' element={<ChallengeTopicPage />} />
+          <Route path='/admin/canvas' element={<CanvasAdminPage />} />
           <Route path='/admin/users' element={<UserManagementPage />} />
           <Route path='/admin/reports' element={<ReportManagementPage />} />
           <Route path='/admin/contents' element={<ContentManagementPage />} />
