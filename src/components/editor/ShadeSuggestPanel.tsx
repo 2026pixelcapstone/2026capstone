@@ -14,19 +14,18 @@ const GEN_POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 �
 const GEN_COUNT = 3
 
 /**
- * 광원 8방향(3×3에서 가운데 = 그림). 버튼 자리 = 빛이 오는 곳, 화살표 = 빛이 나아가는 방향(그림 쪽).
- * 예: 왼쪽 위 버튼은 ↘ — '왼쪽 위로 빛이 나간다'로 오해하지 않게. 각도는 0=오른쪽, 90=위 — 모델 규칙
+ * 광원 방향 — (12-02 사용자) AI 명암(S1)이 학습한 위쪽 세 방향으로 고정(빠른 명암 v2도 같은 세 방향).
+ * 화살표 = 빛이 나아가는 방향(그림 쪽) — 왼쪽 위 버튼은 ↘. 각도는 0=오른쪽, 90=위(모델 규칙), SHADE_GEN_ANGLES와 같음
  */
-const DIRECTIONS: { angle: number | null; arrow: string; label: string }[] = [
+const DIRECTIONS: { angle: number; arrow: string; label: string }[] = [
   { angle: 135, arrow: '↘', label: '왼쪽 위' },
   { angle: 90, arrow: '↓', label: '위' },
   { angle: 45, arrow: '↙', label: '오른쪽 위' },
-  { angle: 180, arrow: '→', label: '왼쪽' },
-  { angle: null, arrow: '■', label: '' },
-  { angle: 0, arrow: '←', label: '오른쪽' },
-  { angle: 225, arrow: '↗', label: '왼쪽 아래' },
-  { angle: 270, arrow: '↑', label: '아래' },
-  { angle: 315, arrow: '↖', label: '오른쪽 아래' },
+]
+/** (12-02 사용자) 명암 방식 — AI 명암(S1, 생성 모델)이 기본, 빠른 명암(v2)은 골라서 */
+const ENGINES: { id: 's1' | 'v2'; label: string }[] = [
+  { id: 's1', label: 'AI 명암' },
+  { id: 'v2', label: '빠른 명암' },
 ]
 const PREVIEW_BOX = 280   // 미리보기 최대 한 변(px)
 /** 서버 강도(모델이 정한 명암 양에 곱하는 값) → 화면 이름 */
@@ -73,6 +72,7 @@ interface Props {
 /** 에디터 AI 패널 — 명암 제안(자체 모델). 원본 레이어는 건드리지 않고 바뀌는 칸만 새 레이어로 */
 export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH, onAddLayer }: Props) {
   const [angle, setAngle] = useState(135)
+  const [engine, setEngine] = useState<'s1' | 'v2'>('s1')
   const [loading, setLoading] = useState(false)
   const [snap, setSnap] = useState<ShadeSnapshot | null>(null)
   const [strength, setStrength] = useState(0.5)
@@ -282,67 +282,99 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
 
   return (
     <div className="p-3 rounded-lg bg-surface-container-low border border-outline">
-      <div className="text-[11px] mb-2 text-on-surface-variant">광원 방향 · 빛이 오는 곳을 고르세요</div>
-      <div className="grid grid-cols-3 gap-1 w-24 mb-2">
-        {DIRECTIONS.map((d) =>
-          d.angle === null ? (
-            <span key="center" title="그림" aria-hidden="true" className="aspect-square flex items-center justify-center text-sm text-on-surface-variant">{d.arrow}</span>
-          ) : (
-            <button
-              key={d.angle}
-              type="button"
-              title={d.label}
-              aria-label={`광원 ${d.label}`}
-              aria-pressed={angle === d.angle}
-              onClick={() => setAngle(d.angle as number)}
-              className="aspect-square rounded border text-sm transition-all hover:bg-surface-container"
-              style={angle === d.angle
-                ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
-                : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
-            >
-              {d.arrow}
-            </button>
-          ),
-        )}
+      <div className="text-[11px] mb-1 text-on-surface-variant">방식</div>
+      <div className="flex gap-1 mb-2" role="group" aria-label="명암 방식">
+        {ENGINES.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            aria-pressed={engine === e.id}
+            onClick={() => setEngine(e.id)}
+            disabled={!!gen || loading}
+            className="flex-1 py-1 text-[11px] font-bold rounded border disabled:opacity-50"
+            style={engine === e.id
+              ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
+              : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
+          >
+            {e.label}
+          </button>
+        ))}
       </div>
-      <button
-        type="button"
-        onClick={handleSuggest}
-        disabled={loading || !frameId}
-        className="w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
-        style={{ background: 'var(--color-primary)' }}
-      >
-        {loading ? '계산 중…' : '명암 제안 받기'}
-      </button>
-      <p className="mt-1 text-[10px] text-on-surface-variant">
-        {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE} 이하 그림 · 같은 사람은 5초에 한 번
-      </p>
-      <button
-        type="button"
-        onClick={() => void runGen(GEN_COUNT, false)}
-        disabled={!!gen || !frameId || (!pendingRef.current && !SHADE_GEN_ANGLES.includes(angle))}
-        className="w-full mt-2 py-1.5 text-xs font-bold rounded-lg border hover:bg-surface-container disabled:opacity-50"
-        style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
-      >
-        {gen ? `AI 명암 후보 만드는 중… (${gen.idx}/${gen.total})` : `AI 명암 후보 ${GEN_COUNT}개 만들기(2~3분)`}
-      </button>
-      {!gen && (
-        <button
-          type="button"
-          onClick={() => void runGen(1, cands.length > 0)}
-          disabled={!frameId || (!pendingRef.current && cands.length === 0 && !SHADE_GEN_ANGLES.includes(angle))}
-          className="w-full mt-1 py-1 text-[11px] rounded-lg border hover:bg-surface-container disabled:opacity-50"
-          style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
-        >
-          {cands.length > 0 ? '같은 그림으로 후보 하나 더' : '하나만 만들기(1분 안팎)'}
-        </button>
+      <div className="text-[11px] mb-1 text-on-surface-variant">광원 방향 · 빛이 오는 곳</div>
+      <div className="flex gap-1 mb-2" role="group" aria-label="광원 방향">
+        {DIRECTIONS.map((d) => (
+          <button
+            key={d.angle}
+            type="button"
+            title={d.label}
+            aria-label={`광원 ${d.label}`}
+            aria-pressed={angle === d.angle}
+            onClick={() => setAngle(d.angle)}
+            className="flex-1 py-1 rounded border text-sm transition-all hover:bg-surface-container"
+            style={angle === d.angle
+              ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'var(--color-background)' }
+              : { borderColor: 'var(--color-outline)', color: 'var(--color-on-surface)' }}
+          >
+            {d.arrow}<span className="block text-[10px] leading-tight">{d.label}</span>
+          </button>
+        ))}
+      </div>
+      {engine === 'v2' ? (
+        <>
+          <button
+            type="button"
+            onClick={handleSuggest}
+            disabled={loading || !frameId}
+            className="w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
+            style={{ background: 'var(--color-primary)' }}
+          >
+            {loading ? '계산 중…' : '명암 제안 받기'}
+          </button>
+          <p className="mt-1 text-[10px] text-on-surface-variant">
+            빠른 명암 · 즉시 · {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE} 이하 · 같은 사람은 5초에 한 번
+          </p>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => void runGen(1, false)}
+            disabled={!!gen || !frameId}
+            className="w-full py-1.5 text-xs font-bold rounded-lg text-white disabled:opacity-50"
+            style={{ background: 'var(--color-primary)' }}
+          >
+            {gen ? `만드는 중… (${gen.idx}/${gen.total})` : '명암 제안 받기(1분 안팎)'}
+          </button>
+          {!gen && (
+            <button
+              type="button"
+              onClick={() => void runGen(GEN_COUNT, false)}
+              disabled={!frameId}
+              className="w-full mt-1 py-1 text-[11px] font-bold rounded-lg border hover:bg-surface-container disabled:opacity-50"
+              style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
+            >
+              후보 {GEN_COUNT}개 만들기(2~3분)
+            </button>
+          )}
+          {!gen && cands.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void runGen(1, true)}
+              disabled={!frameId}
+              className="w-full mt-1 py-1 text-[11px] rounded-lg border hover:bg-surface-container disabled:opacity-50"
+              style={{ borderColor: 'var(--color-outline)', color: 'var(--color-on-surface-variant)' }}
+            >
+              같은 그림으로 후보 하나 더
+            </button>
+          )}
+          <p className="mt-1 text-[10px] text-on-surface-variant" aria-live="polite">
+            {gen
+              ? `${gen.status === 'sending' ? '보내는 중…'
+                : gen.status === 'queued' ? `차례를 기다리는 중(앞에 ${gen.ahead}개)…` : '그리는 중…'} ${genSec}초`
+              : `AI 명암 · 긴 변 ${SHADE_GEN_MAX_SIDE}칸 이하 · 누를 때마다 다른 결과`}
+          </p>
+        </>
       )}
-      <p className="mt-1 text-[10px] text-on-surface-variant" aria-live="polite">
-        {gen
-          ? `${gen.status === 'sending' ? '보내는 중…'
-            : gen.status === 'queued' ? `차례를 기다리는 중(앞에 ${gen.ahead}개)…` : '그리는 중…'} ${genSec}초`
-          : `생성 모델 · 빛 왼쪽 위·위·오른쪽 위만 · 긴 변 ${SHADE_GEN_MAX_SIDE}칸 이하 · 후보마다 결과가 달라요`}
-      </p>
 
       {snap && overlay && (
         <div className="mt-3">
