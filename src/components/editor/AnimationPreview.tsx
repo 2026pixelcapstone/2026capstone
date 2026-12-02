@@ -1,5 +1,5 @@
 import { AnimationTag, FrameData } from "../../type/editor";
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimationDetailView } from "./AnimationDetailView";
 import { MIN_DURATION_30FPS } from "../../constants/editor/editor";
 
@@ -56,48 +56,31 @@ export function AnimationPreview({
         ? animationTags?.find(tag => tag.id === activeAnimId)?.name || "전체 재생"
         : "전체 재생";
        
-    // 애니메이션 실행 effect
+    // 렌더링과 타이머가 동일한 태그 구간의 프레임만 사용합니다.
+    const previewFrames = useMemo(() => activeAnimId == null
+        ? frames
+        : frames.filter(frame => frame.tagId === activeAnimId), [frames, activeAnimId]);
+    const safePreviewFrameIdx = isPlaying && previewFrameIdx < previewFrames.length
+        ? previewFrameIdx
+        : 0;
+    const previewFrame = previewFrames[safePreviewFrameIdx];
+
     useEffect(() => {
         if (!isPlaying) {
             setPreviewFrameIdx(0);
             return;
         }
-        // 1. 현재 선택된 태그에 해당하는 프레임들의 '원래 인덱스'만 모아 배열로 만듭니다.
-        // (선택된 태그가 없다면 전체 프레임 인덱스가 담깁니다)
-        const validIndices = frames
-            .map((frame, idx) => ({ tagId: frame.tagId, originalIndex: idx }))
-            .filter(f => activeAnimId == null || f.tagId === activeAnimId)
-            .map(f => f.originalIndex);
+        if (previewFrames.length < 2) return;
 
-        // 조건에 맞는 프레임이 아예 없거나, 1장뿐이라면 굳이 타이머를 돌리지 않고 종료합니다.
-        if (validIndices.length === 0) return;
-        if (validIndices.length === 1 && activeAnimId == null) return;
-
-        // 현재 프레임의 duration 가져오기
-        const currentFrame = frames[previewFrameIdx];
-        const duration = currentFrame?.duration || 100;
-
-        // 재생 안전가드 적용
+        const duration = previewFrame?.duration || 100;
         const safePlayDuration = (Number.isFinite(duration) && duration > 0)
-        ? Math.max(MIN_DURATION_30FPS, duration) 
-        : 1000; // 계산 실패 시 안전하게 1초(1000ms) 대기
-        
-        // 각 프레임에 저장된 표시 시간만큼 기다린 뒤 다음 프레임으로 이동한다.
+            ? Math.max(MIN_DURATION_30FPS, duration)
+            : 1000;
         const timeout = setTimeout(() => {
-            setPreviewFrameIdx((prevIdx) => {
-                const currentPos = validIndices.indexOf(prevIdx);
-                
-                // 현재 프레임이 태그 구간에 없거나, 구간의 마지막 프레임이라면 -> 구간의 첫 프레임으로 루프!
-                if (currentPos === -1 || currentPos === validIndices.length - 1) {
-                    return validIndices[0];
-                }
-                
-                // 그 외에는 바로 다음 태그 프레임으로 이동
-                return validIndices[currentPos + 1];
-            });
+            setPreviewFrameIdx((safePreviewFrameIdx + 1) % previewFrames.length);
         }, safePlayDuration);
         return () => clearTimeout(timeout);
-    }, [isPlaying, frames, activeAnimId, previewFrameIdx]);
+    }, [isPlaying, previewFrames, previewFrame, safePreviewFrameIdx]);
 
     const commitDuration = () => {
         if (pendingFps.current === null) return;
@@ -106,8 +89,8 @@ export function AnimationPreview({
     };
     
     return(
-        <div className="p-4 border-b shrink-0" style={{ borderColor: 'var(--color-outline)' }}>
-            <div className="flex items-center justify-start w-full px-1 mb-3 gap-2">
+        <div className="px-4 pt-2 pb-4 border-b shrink-0" style={{ borderColor: 'var(--color-outline)' }}>
+            <div className="flex h-10 items-center justify-start w-[calc(100%+2rem)] -mx-4 px-4 mb-3 gap-2">
                 <span className="text-[15px] font-bold tracking-tight shrink-0 whitespace-nowrap" style={{color: 'var(--color-on-surface-variant)'}}> 
                     애니메이션
                 </span>
@@ -217,9 +200,8 @@ export function AnimationPreview({
             <div className="w-full mx-auto bg-[#1e2329] rounded-lg shadow-xl border border-gray-700 flex flex-col overflow-hidden">
                 <div className="group/preview aspect-square checkerboard rounded overflow-hidden flex items-center justify-center relative">
                     {(() => {
-                    const safePreviewFrameIdx = Math.max(0, Math.min(previewFrameIdx, frames.length - 1));
                     // 레이어 탐색, 보이고 pixelData가 존재하는 레이어 중 첫 번째 레이어를 타깃으로 잡음
-                    const layerPreviews = (frames[safePreviewFrameIdx]?.layers ?? [])
+                    const layerPreviews = (previewFrame?.layers ?? [])
                         .filter((layer) => layer.isVisible) // 보이는 레이어만 필터링
                         .map((layer) => {
                         let src: string | null = null;

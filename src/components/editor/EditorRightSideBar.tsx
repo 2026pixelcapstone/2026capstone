@@ -59,9 +59,9 @@ export function EditorRightSideBar({
     };
 
     return(
-        <div className="w-15 flex flex-col flex-shrink-0 border-l items-center py-2 space-y-3"
+        <div className="w-15 flex flex-col flex-shrink-0 border-l items-center py-2 gap-3"
             style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
-            
+            <div className="flex h-10 w-full shrink-0 items-center justify-center">
             <button 
                 onClick={() => {
                     setActiveRightTab('main');
@@ -76,6 +76,7 @@ export function EditorRightSideBar({
                 <span className="material-symbols-outlined text-[40px]">home</span>
 
             </button>
+            </div>
             
             <button 
                 onClick={() => {
@@ -108,7 +109,7 @@ export function EditorRightSideBar({
             </button>
             
             {/* 크기 설정 영역 위쪽 테두리 (구분선) */}
-            <div className="w-full border-t my-1" style={{ borderColor: 'var(--color-outline)' }} />
+            <div className="w-full shrink-0 border-t" style={{ borderColor: 'var(--color-outline)' }} />
 
             {/* 크기 설정 모달 버튼 */}
             <button
@@ -129,7 +130,7 @@ export function EditorRightSideBar({
             {/* (12-02) AI 도우미 — 위쪽 'AI 가이드' 메뉴와 같은 패널 */}
             {onToggleAi && (
                 <>
-                    <div className="w-full border-t my-1" style={{ borderColor: 'var(--color-outline)' }} />
+                    <div className="w-full shrink-0 border-t" style={{ borderColor: 'var(--color-outline)' }} />
                     <button
                         type="button"
                         onClick={onToggleAi}

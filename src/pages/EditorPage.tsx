@@ -48,6 +48,7 @@ import { useAnimation } from '../hooks/editor/useAnimation'
 import { useEditorExport } from '../hooks/editor/useEditorExport'
 import { useEditorImport } from '../hooks/editor/useEditorImport'
 import { EditorToolBar } from '../components/editor/EditorToolBar'
+import { sortFrameGroups } from '../utils/editor/sortFrameGroups';
 import { EditorFrameBar } from '../components/editor/EditorFrameBar'
 import { EditorCanvas } from '../components/editor/EditorCanvas'
 import { AnimationPreview } from '../components/editor/AnimationPreview'
@@ -127,6 +128,17 @@ export default function EditorPage() {
 
   // ── useHistory 훅 ──────────────
   const {state, setWithHistory, setWithoutHistory, undo, redo, reset, getSnapshot, restore, canUndo, canRedo} = useHistory(initialCanvasData);
+
+  // 프레임 목록과 애니메이션이 동일한 정렬 순서를 공유합니다.
+  const [groupByTag, setGroupByTag] = useState(false);
+  const [pinnedTagIds, setPinnedTagIds] = useState<string[]>([]);
+  const displayedFrames = useMemo(() => sortFrameGroups(
+    state.frames,
+    (state.animationTags ?? []).map(tag => tag.id),
+    pinnedTagIds,
+    groupByTag,
+  ), [state.frames, state.animationTags, pinnedTagIds, groupByTag]);
+  const playbackFrames = useMemo(() => displayedFrames.map(({ frame }) => frame), [displayedFrames]);
 
   // ── useAnimation 훅 ──────────────
   const {activeAnimId, isPlaying, fps, defaultDuration, setActiveAnimId, setIsPlaying, setFps, 
@@ -276,7 +288,7 @@ export default function EditorPage() {
     state, activeFrameId, activeLayerId, setActiveLayerId, setWithHistory, setUnsaved,
   });
   useLayerCacheSync({ frames: state.frames, activeFrameId, clearLayerCanvas });
-  const onionSkins = useOnionSkin({ enabled: onionSkin, frames: state.frames, activeFrameId, width: state.width, height: state.height });
+  const onionSkins = useOnionSkin({ enabled: onionSkin, frames: playbackFrames, activeFrameId, width: state.width, height: state.height });
   const { paletteLock, setPaletteLock } = usePaletteLock({ fgColor, setFgColor, paletteColors });
   const [adjustTab, setAdjustTab] = useState<AdjustTab | null>(null);
   const [canvasSizeRequest, setCanvasSizeRequest] = useState(0);
@@ -336,7 +348,7 @@ export default function EditorPage() {
     wandOptions: { contiguous: toolOptions.contiguous, tolerance: toolOptions.tolerance },
   });
   useEffect(() => { selectionHandlersRef.current = { down: sel.down, move: sel.move, up: sel.up }; }, [sel.down, sel.move, sel.up]);
-  const { duplicateFrame, reverseFrames, neighborFrameId, insertFramesAfter, mergeFrames } = useFrameOps({ state, activeFrameId, activeLayerId, setActiveFrameId, setActiveLayerId, setWithHistory, setUnsaved });
+  const { duplicateFrame, reverseFrames, insertFramesAfter, mergeFrames } = useFrameOps({ state, activeFrameId, activeLayerId, setActiveFrameId, setActiveLayerId, setWithHistory, setUnsaved });
   const [gamePreviewOpen, setGamePreviewOpen] = useState(false);
 
   // ── 여러 프로젝트 탭(PR-E) ──────────────
@@ -401,6 +413,7 @@ export default function EditorPage() {
   const {handleExportImage, handleExportPpit } = useEditorExport({
     stageRef,
     state,
+    playbackFrames,
     fps,
     projectTitle,
     peekLayerCanvas,
@@ -775,7 +788,12 @@ export default function EditorPage() {
   const zoomBy = (d: 1 | -1) => setZoomIdx(i => Math.max(0, Math.min(ZOOM_LEVELS.length - 1, i + d)));
   const sortedLayers = [...currentFrame.layers].sort((a, b) => a.layerOrder - b.layerOrder);
   const layerPos = sortedLayers.findIndex(l => l.id === currentLayer?.id);
-  const stepFrame = (dir: 1 | -1) => { const id = neighborFrameId(dir); if (id) handleSelectFrame(id); };
+  const stepFrame = (dir: 1 | -1) => {
+    const count = displayedFrames.length;
+    if (count < 2) return;
+    const index = Math.max(0, displayedFrames.findIndex(({ frame }) => frame.id === activeFrameId));
+    handleSelectFrame(displayedFrames[(index + dir + count) % count].frame.id);
+  };
   const menuExtra: Partial<Record<MenuActionId, () => void>> = {
     [MENU_ACTION.INVERT_SELECTION]: sel.invert,
     [MENU_ACTION.SEL_FLIP_H]: () => sel.transformSelected('flipH'),
@@ -1148,6 +1166,11 @@ export default function EditorPage() {
 
          {/* ── 프레임 패널 ── */}
           <EditorFrameBar
+            displayedFrames={displayedFrames}
+            groupByTag={groupByTag}
+            setGroupByTag={setGroupByTag}
+            pinnedTagIds={pinnedTagIds}
+            setPinnedTagIds={setPinnedTagIds}
             showFramePanel = {showFramePanel}
             activeFrameId = {activeFrameId}
             frames = {state.frames}
@@ -1296,7 +1319,7 @@ export default function EditorPage() {
                   setFps={setFps}
                   setActiveAnimId={setActiveAnimId}
                   isPlaying = {isPlaying}
-                  frames = {state.frames}
+                  frames = {playbackFrames}
                   animationTags={state.animationTags ?? null}
                   setIsPlaying = {setIsPlaying}
                   updateAllAnimDurations={updateAllAnimDurations}
