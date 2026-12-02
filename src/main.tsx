@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './route/App'
+import ScrollToTop from './components/ScrollToTop'
 import { restoreFonts } from './store/fontStore'
 import { bootstrapAuth } from './lib/authBootstrap'
 
@@ -13,6 +14,7 @@ function renderApp() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <BrowserRouter>
+        <ScrollToTop />
         <App />
       </BrowserRouter>
     </StrictMode>,

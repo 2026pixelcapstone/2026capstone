@@ -23,8 +23,16 @@ export default function AssetStorePage() {
   const [inputValue, setInputValue] = useState('')
 
   useEffect(() => {
+    // 에셋이 하나도 없는 카테고리는 버튼에서 뺌(눌러도 빈 목록이라 미완성처럼 보임). 개수 조회가 실패하면 그 카테고리는 그대로 보여 줌
     assetApi.getCategories()
-      .then(res => setCategories(res.data.data))
+      .then(async res => {
+        const all = res.data.data
+        const counts = await Promise.all(all.map(c =>
+          assetApi.getList({ categoryId: c.categoryId, page: 0, size: 1 })
+            .then(r => r.data.data.totalElements)
+            .catch(() => 1)))
+        setCategories(all.filter((_, i) => counts[i] > 0))
+      })
       .catch(err => console.error('카테고리 목록 로드 실패:', err))
   }, [])
 

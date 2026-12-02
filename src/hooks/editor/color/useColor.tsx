@@ -2,8 +2,9 @@ import { useState } from "react";
 
 export function useColor(){
   const [activeColorTarget, setActiveColorTarget] = useState<'fg' | 'bg'>('fg');
-  const [fgColor, setFgColor] = useState('#2f81f7');
-  const [bgColor, setBgColor] = useState('#2f81f7')
+  // 기본 = 검정 전경 / 흰 배경(12-03, 전엔 둘 다 파랑이라 바꾸기 버튼이 의미 없었음)
+  const [fgColor, setFgColor] = useState('#000000');
+  const [bgColor, setBgColor] = useState('#ffffff')
   
   // HEX 입력 → 색상 반영
   const applyHex = (hexValue: string) => {

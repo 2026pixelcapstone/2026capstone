@@ -286,7 +286,7 @@ export function EditorFrameBar({
                                 deleteFrame(frame.id);
                             }}
                             className='absolute top-1 right-1 z-10 w-5 h-5 bg-red-500/80 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity'
-                            title='Delete Frame'>
+                            title='프레임 삭제' aria-label='프레임 삭제'>
                             <span className='material-symbols-outlined text-[14px]'>close</span>
                             </button>
 
@@ -303,7 +303,7 @@ export function EditorFrameBar({
                                 }
                             }}
                                 className='absolute bottom-1 right-1 z-10 w-5 h-5 bg-gray-600/80 hover:bg-gray-500 text-white rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity'
-                                title='Frame Settings'>
+                                title='프레임 설정' aria-label='프레임 설정'>
                                     <span className = 'material-symbols-outlined text-[14px]'>settings</span>
                             </button>
 
@@ -328,7 +328,7 @@ export function EditorFrameBar({
                                 // 만약 모든 레이어에 아무런 그림이 없다면 Empty 표시
                                 const hasAnyImage = layerPreviews.some((lp) => lp.src);
                                 if(!hasAnyImage){
-                                    return <span className="min-w-0 truncate text-[10px] text-gray-500 z-10">Empty</span>;
+                                    return <span className="min-w-0 truncate text-[10px] text-gray-500 z-10">빈 프레임</span>;
                                 }
 
                                 // 수집된 레이어들을 CSS 절대 좌표(absolute)를 이용해 아래서부터 위로 차곡차곡 겹쳐서 렌더링

@@ -1,3 +1,4 @@
+import { toast } from '../../store/toastStore'
 import { CANVAS_PRESETS, MAX_CANVAS_SIZE } from "../../constants/editor/editor";
 import React, { useEffect, useRef } from "react";
 
@@ -134,16 +135,16 @@ export function EditorCanvasSize({
                 <button onClick={() => {
                     // 최대 크기 초과 방지 유효성 검사
                     if (customW > MAX_CANVAS_SIZE || customH > MAX_CANVAS_SIZE) {
-                        alert(`캔버스 크기는 최대 ${MAX_CANVAS_SIZE}x${MAX_CANVAS_SIZE}까지 설정할 수 있습니다.`);
+                        toast.error(`캔버스 크기는 최대 ${MAX_CANVAS_SIZE}x${MAX_CANVAS_SIZE}까지 설정할 수 있습니다.`);
                         return;
                     }
                     if (customW < 1 || customH < 1) {
-                        alert('캔버스 크기는 최소 1 이상이어야 합니다.');
+                        toast.error('캔버스 크기는 최소 1 이상이어야 합니다.');
                         return;
                     }
                     
                     if (!Number.isInteger(customW) || !Number.isInteger(customH)) {
-                        alert('캔버스 크기는 정수여야 합니다.');
+                        toast.error('캔버스 크기는 정수여야 합니다.');
                         return;
                     } 
                     applyCanvasSize(customW, customH)
