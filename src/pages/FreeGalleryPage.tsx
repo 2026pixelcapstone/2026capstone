@@ -19,8 +19,16 @@ export default function FreeGalleryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTag = searchParams.get('tag') ?? '전체'
   const [sort, setSort] = useState('createdAt,desc')
-  const [keyword, setKeyword] = useState('')
-  const [inputValue, setInputValue] = useState('')
+  // 상단 내비 검색창에서 오면 ?q=검색어 — 바로 검색(주소의 q가 바뀌면 다시 반영)
+  const queryParam = searchParams.get('q') ?? ''
+  const [keyword, setKeyword] = useState(queryParam)
+  const [inputValue, setInputValue] = useState(queryParam)
+  const [prevQuery, setPrevQuery] = useState(queryParam)
+  if (prevQuery !== queryParam) {
+    setPrevQuery(queryParam)
+    setKeyword(queryParam)
+    setInputValue(queryParam)
+  }
 
   const handleTagSelect = (tag: string) => {
     setKeyword('')
@@ -88,6 +96,7 @@ export default function FreeGalleryPage() {
   const clearSearch = () => {
     setKeyword('')
     setInputValue('')
+    if (queryParam) setSearchParams({}, { replace: true })
     inputRef.current?.focus()
   }
 

@@ -27,10 +27,19 @@ function formatServicePrice(s: ArtistServiceSummary) {
 }
 
 /** 자유·전용 최신 작품을 합쳐 최신순 n개 */
+/**
+ * 최근 작품 — 자유·전용을 번갈아(각자 최신순). 날짜로만 섞으면 챌린지 참가작(전용)이 몰려
+ * 히어로·이번 주 인기와 같은 그림만 반복돼 보였음(12-03). 한쪽이 모자라면 다른 쪽으로 채움.
+ */
 function mergeRecent(a: GalleryPostSummary[], b: GalleryPostSummary[], n: number) {
-  return [...a, ...b]
-    .sort((x, y) => y.createdAt.localeCompare(x.createdAt) || y.postId - x.postId)
-    .slice(0, n)
+  const byNew = (x: GalleryPostSummary, y: GalleryPostSummary) => y.createdAt.localeCompare(x.createdAt) || y.postId - x.postId
+  const fa = [...a].sort(byNew), fb = [...b].sort(byNew)
+  const out: GalleryPostSummary[] = []
+  for (let i = 0; out.length < n && (i < fa.length || i < fb.length); i++) {
+    if (i < fa.length) out.push(fa[i])
+    if (out.length < n && i < fb.length) out.push(fb[i])
+  }
+  return out
 }
 
 /**
