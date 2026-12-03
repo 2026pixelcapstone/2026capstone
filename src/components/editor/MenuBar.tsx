@@ -371,7 +371,7 @@ export default function MenuBar({
                 
                     {/* 드롭다운 메뉴 */}
                     {openMenu === menu.id && (
-                        <div className="absolute top-full left-0 rounded-b-lg border shadow-2xl py-1 z-50 min-w-[220px]"
+                        <div className="absolute top-full left-0 rounded-b-lg border shadow-2xl py-1 z-50 min-w-[260px] whitespace-nowrap"
                         style={{ 
                                 background: 'var(--color-surface-container)', 
                                 borderColor: 'var(--color-outline)', 

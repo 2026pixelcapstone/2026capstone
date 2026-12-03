@@ -49,6 +49,12 @@ export function useColor(){
   };
 
   // 색상 교체(Swap) 함수
+  /** 기본색으로(D) — 검정 전경 / 흰 배경 */
+  const handleResetColors = () => {
+      setFgColor('#000000');
+      setBgColor('#ffffff');
+  };
+
   const handleSwapColors = () => {
       const temp = fgColor;
       setFgColor(bgColor);
@@ -66,5 +72,6 @@ export function useColor(){
     applyHex, 
     handleRgbChange,
     handleSwapColors,
+    handleResetColors,
   };
 }

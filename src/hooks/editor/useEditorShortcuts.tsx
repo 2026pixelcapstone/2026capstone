@@ -6,6 +6,8 @@ interface UseEditorShortcuts {
     setActiveTool: React.Dispatch<React.SetStateAction<EditorToolId>>;
     setPixelSize: React.Dispatch<React.SetStateAction<number>>;
     handleSwapColors: () => void;
+    /** 기본색(검정 전경·흰 배경)으로 — D 키 */
+    handleResetColors?: () => void;
 }
 
 /**
@@ -54,7 +56,7 @@ function isButton(target: EventTarget | null) {
  * - P E G I L R O H: 도구 바꾸기 / [ ]: 붓 크기 / X: 전경·배경색 바꾸기
  * - 스페이스를 누르는 동안 손 도구, Alt를 누르는 동안 스포이드(떼면 원래 도구로) — 포토샵·Aseprite와 같은 방식
  */
-export function useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, handleSwapColors }: UseEditorShortcuts) {
+export function useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, handleSwapColors, handleResetColors }: UseEditorShortcuts) {
     const temp = useRef<{ key: 'space' | 'alt'; prev: EditorToolId } | null>(null);
     const toolRef = useRef(activeTool);
     useEffect(() => { toolRef.current = activeTool; }, [activeTool]);
@@ -111,6 +113,11 @@ export function useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, ha
                 handleSwapColors();
                 return;
             }
+            if (code === 'KeyD' && handleResetColors && !e.shiftKey) {
+                e.preventDefault();
+                handleResetColors();
+                return;
+            }
             const tool = TOOL_KEYS[code];
             if (tool) {
                 e.preventDefault();
@@ -138,5 +145,5 @@ export function useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, ha
             window.removeEventListener('keyup', onKeyUp);
             window.removeEventListener('blur', restore);
         };
-    }, [setActiveTool, setPixelSize, handleSwapColors]);
+    }, [setActiveTool, setPixelSize, handleSwapColors, handleResetColors]);
 }

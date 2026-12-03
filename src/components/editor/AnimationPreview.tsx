@@ -216,6 +216,14 @@ export function AnimationPreview({
                         return {id: layer.id, src, opacity: layer.opacity}
                         });
 
+                        // (12-03) 아직 아무것도 안 그렸으면 빈 상자 대신 안내
+                        if (!layerPreviews.some(lp => lp.src)) {
+                            return (
+                                <p className="px-6 text-center text-xs leading-relaxed pointer-events-none" style={{ color: 'var(--color-on-surface-variant)' }}>
+                                    아직 그린 게 없어요<br />그리면 여기서 움직임을 볼 수 있어요
+                                </p>
+                            )
+                        }
                         // 수집된 레이어들을 CSS 절대 좌표(absolute)를 이용해 아래서부터 위로 차곡차곡 겹쳐서 렌더링
                         return(
                         <div className='absolute inset-0 w-full h-full pointer-events-none'>

@@ -1,5 +1,15 @@
 import { getLabel } from "../../utils/editorUtils";
 import { DRAW_TOOLS, SELECT_TOOLS, SHAPE_TOOLS, VIEW_TOOLS } from "../../constants/editor/editor";
+
+/** (12-03) 묶음 다시 짬 — 2열이 비지 않게: 그리기 4·선택 4·도형 3·보조(스포이드·손) 2 */
+const ALL_TOOLS = [...DRAW_TOOLS, ...SELECT_TOOLS, ...SHAPE_TOOLS, ...VIEW_TOOLS];
+const pick = (ids: string[]) => ids.map(id => ALL_TOOLS.find(t => t.id === id)!).filter(Boolean);
+const GROUPS = [
+    { name: "그리기", tools: pick(["pencil", "eraser", "fill", "shade"]) },
+    { name: "선택", tools: pick(["marquee", "lasso", "wand", "move"]) },
+    { name: "도형", tools: pick(["line", "rect", "ellipse"]) },
+    { name: "보조", tools: pick(["eyedrop", "pan"]) },
+];
 import { Dispatch, SetStateAction, useState } from "react";
 import { EditorToolId } from "../../type/editor";
 import { ColorPickerModal } from "./ColorPickerModal";
@@ -16,6 +26,7 @@ interface EditorToolProps{
     setBgColor: Dispatch<SetStateAction<string>>;
     handleRgbChange: (channel: "r" | "g" | "b", value: number) => void;
     handleSwapColors: () => void;
+    handleResetColors?: () => void;
 }
 
 export function EditorToolBar({
@@ -30,6 +41,7 @@ export function EditorToolBar({
     setBgColor,
     handleRgbChange,
     handleSwapColors,
+    handleResetColors,
 }: EditorToolProps){
 
     const [isHexModal, setIsHexModal] = useState(false);
@@ -62,102 +74,56 @@ export function EditorToolBar({
     };
     {/* ── 좌측 툴바 ── */}
     return (
-        <aside className="flex flex-col py-3 gap-1 flex-shrink-0 border-r"
-            style={{ width: 115, background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
+        <aside className="flex flex-col py-2 flex-shrink-0 border-r overflow-y-auto overflow-x-hidden"
+            aria-label="도구 모음"
+            style={{ width: 100, background: 'var(--color-surface)', borderColor: 'var(--color-outline)', scrollbarWidth: 'none' }}>
 
-            {/* 제목 */}
-            <div className="w-full px-3 mb-2 text-center">
-                <span 
-                    className="text-[15px] font-bold tracking-tight" 
-                    style = {{color: 'var(--color-on-surface-variant)' }}
-                >
-                  도구 모음  
-                </span>
-            </div>
-            {/* 그리기 도구 */}
-            <div className="grid grid-cols-2 gap-0 w-full px-2 pb-3 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-            {DRAW_TOOLS.map(t => (
-                <button key={t.id} title={getLabel(t.label)} onClick={() => setActiveTool(t.id)}
-                className="w-12 h-14 flex items-center justify-center rounded-xl transition-all cursor-pointer"
-                style={toolBtn(t.id)}>
-                <span className="material-symbols-outlined text-2xl">{t.icon}</span>
-                </button>
-            ))}
-            </div>
-
-            {/* 선택 도구 */}
-            <div className="grid grid-cols-2 gap-0 w-full px-2 pb-3 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-            {SELECT_TOOLS.map(t => (
-                <button key={t.id} title={getLabel(t.label)} onClick={() => setActiveTool(t.id)}
-                className="w-12 h-14 flex items-center justify-center rounded-xl transition-all cursor-pointer"
-
-                style={toolBtn(t.id)}>
-                <span className="material-symbols-outlined text-2xl">{t.icon}</span>
-                </button>
-            ))}
-            </div>
-
-            {/* 도형 도구 */}
-            <div className="grid grid-cols-2 gap-0 w-full px-2 pb-3 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-            {SHAPE_TOOLS.map(t => (
-                <button key={t.id} title={getLabel(t.label)} onClick={() => setActiveTool(t.id)}
-                className="w-12 h-14 flex items-center justify-center rounded-xl transition-all cursor-pointer"
-                style={toolBtn(t.id)}>
-                <span className="material-symbols-outlined text-2xl">{t.icon}</span>
-                </button>
-            ))}
-            </div>
-
-            {/* 뷰 도구 (하단 고정) */}
-            <div className="flex flex-col items-center gap-1 w-full px-2 pb-3 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-            {VIEW_TOOLS.map(t => (
-                <button key={t.id} title={getLabel(t.label)} onClick={() => setActiveTool(t.id)}
-                className="w-14 h-14 flex items-center justify-center rounded-xl transition-all cursor-pointer"
-                style={toolBtn(t.id)}>
-                <span className="material-symbols-outlined text-2xl">{t.icon}</span>
-                </button>
-            ))}
-            </div>
-
-            {/* 컬러 도구 */}
-            <div className="flex flex-col items-center gap-1 w-full px-2 pb-3 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
-                {/* FG / BG 색상 */}
-                <div className="flex flex-col items-center gap-4 mb-4 px-1">
-                    <div className="relative">
-                        {/* 새로 추가된 연결고리(스왑) 버튼 (우측 상단 배치) */}
-                        <button 
-                            type="button"
-                            className="absolute top-13 right-7 w-6 h-6 flex items-center justify-center rounded-md bg-surface border shadow-sm cursor-pointer hover:bg-surface-container-high transition-colors z-20"
-                            style={{ borderColor: 'var(--color-outline)' }}
-                            title="전경·배경색 바꾸기 (X)"
-                            onClick={handleSwapColors}
-                        >
-                            {/* Material Symbols 아이콘 사용*/}
-                            <span className="material-symbols-outlined text-[14px]" style={{ color: 'var(--color-on-surface-variant)' }}>
-                                swap_horiz
-                            </span>
-                        </button>
-                        <button type = "button" 
-                            className="w-12 h-12 rounded-lg border-2 cursor-pointer shadow-sm"
-                            style={{ background: fgColor, borderColor: 'var(--color-outline)' }} 
-                            title="전경색"
-                            onClick={(e) => {
-                                setActiveColorTarget('fg');
-                                handleOpenModal(e);
-                            }} 
-                        />
-                        {/* 서브 색상 (Background) */}
-                        <button 
-                            type="button"
-                            className="absolute -bottom-2 -right-2 w-8 h-8 rounded-lg border-2 shadow-sm cursor-pointer hover:scale-105 transition-transform"
-                            style={{ background: bgColor, borderColor: 'var(--color-outline)' }} 
-                            title="배경색 (누르면 바꾸기)" 
-                            onClick={(e) =>{
-                                setActiveColorTarget('bg');
-                                handleOpenModal(e);
-                            }}
-                        />
+            {GROUPS.map(g => (
+                <div key={g.name} className="w-full px-2 pb-2 mb-1 border-b" style={{ borderColor: 'var(--color-outline)' }}>
+                    <p className="px-1 pt-0.5 pb-1 text-[10px] font-bold tracking-wider" style={{ color: 'var(--color-on-surface-variant)' }}>{g.name}</p>
+                    <div className="grid grid-cols-2 gap-1 justify-items-center">
+                        {g.tools.map(t => (
+                            <button key={t.id} type="button" title={getLabel(t.label)} aria-label={getLabel(t.label)}
+                                aria-pressed={activeTool === t.id}
+                                onClick={() => setActiveTool(t.id)}
+                                className="w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer hover:bg-surface-container"
+                                style={toolBtn(t.id)}>
+                                <span className="material-symbols-outlined text-[22px]">{t.icon}</span>
+                            </button>
+                        ))}
                     </div>
+                </div>
+            ))}
+
+            {/* 색 — 전경(크게)·배경(뒤), 오른쪽 위 바꾸기(X), 왼쪽 아래 기본색(D) */}
+            <div className="w-full flex justify-center pt-3 pb-4">
+                <div className="relative w-[60px] h-[56px]">
+                    <button type="button"
+                        className="absolute right-0 bottom-0 w-8 h-8 rounded-lg border-2 shadow-sm cursor-pointer hover:scale-105 transition-transform"
+                        style={{ background: bgColor, borderColor: 'var(--color-outline)' }}
+                        title="배경색 (누르면 바꾸기)" aria-label="배경색"
+                        onClick={(e) => { setActiveColorTarget('bg'); handleOpenModal(e); }} />
+                    <button type="button"
+                        className="absolute left-1 top-0 w-10 h-10 rounded-lg border-2 cursor-pointer shadow-md z-10"
+                        style={{ background: fgColor, borderColor: 'var(--color-outline)' }}
+                        title="전경색" aria-label="전경색"
+                        onClick={(e) => { setActiveColorTarget('fg'); handleOpenModal(e); }} />
+                    <button type="button"
+                        className="absolute -right-1 -top-1 w-6 h-6 flex items-center justify-center rounded-md border shadow-sm cursor-pointer hover:bg-surface-container-high transition-colors z-20"
+                        style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}
+                        title="전경·배경색 바꾸기 (X)" aria-label="전경·배경색 바꾸기"
+                        onClick={handleSwapColors}>
+                        <span className="material-symbols-outlined text-[14px]" style={{ color: 'var(--color-on-surface-variant)' }}>swap_horiz</span>
+                    </button>
+                    {handleResetColors && (
+                        <button type="button"
+                            className="absolute -left-2 -bottom-2 w-6 h-6 flex items-center justify-center rounded-md border shadow-sm cursor-pointer hover:bg-surface-container-high transition-colors z-20"
+                            style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}
+                            title="기본색으로 — 검정·흰색 (D)" aria-label="기본색으로"
+                            onClick={handleResetColors}>
+                            <span className="material-symbols-outlined text-[14px]" style={{ color: 'var(--color-on-surface-variant)' }}>restart_alt</span>
+                        </button>
+                    )}
                 </div>
             </div>
 

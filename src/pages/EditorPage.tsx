@@ -104,6 +104,15 @@ export default function EditorPage() {
 
   // ── AI 가이드 ──────────────
   const [aiTool, setAiTool] = useState<AiTool | null>(null);   // AI 패널에 보이는 기능(null = 닫힘)
+  // (12-03) 1440px 미만에서는 AI 도우미(380px)와 오른쪽 탭 패널(300px)이 함께 열리면 캔버스가 너무 좁아짐 → 탭 패널을 잠시 접음
+  const [narrowScreen, setNarrowScreen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1439px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1439px)');
+    const on = () => setNarrowScreen(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const hideRightPanel = narrowScreen && aiTool !== null;
   const lastAiToolRef = useRef<AiTool>('shade');   // ✨ 버튼으로 다시 열 때 마지막 기능으로
   useEffect(() => { if (aiTool) lastAiToolRef.current = aiTool; }, [aiTool]);
   // ── AI 색 팔레트 추천 상태 ──────────────────────────────
@@ -193,7 +202,7 @@ export default function EditorPage() {
   });
 
   // ── useColor 훅 ──────────────
-  const { activeColorTarget, fgColor, bgColor, rgb, setActiveColorTarget, setFgColor, setBgColor, handleRgbChange, handleSwapColors } = useColor();
+  const { activeColorTarget, fgColor, bgColor, rgb, setActiveColorTarget, setFgColor, setBgColor, handleRgbChange, handleSwapColors, handleResetColors } = useColor();
   
   // ── usePalette 훅 ──────────────
   const {paletteColors, setPaletteColors, selectPaletteColor, addColorsToPalette} = usePalette({
@@ -265,7 +274,7 @@ export default function EditorPage() {
 
   // ── 손 도구·단축키·화면 보조(PR-A) ──────────────
   const { pan, panning, startPan, resetPan } = useCanvasPan();
-  useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, handleSwapColors });
+  useEditorShortcuts({ activeTool, setActiveTool, setPixelSize, handleSwapColors, handleResetColors });
 
   // ── CanvasSize 훅 ──────────────
   const {
@@ -282,6 +291,7 @@ export default function EditorPage() {
 
   // ── View 훅 ──────────────
   const {zoom, setZoomIdx} = useCanvasView({ width: state.width, height: state.height });
+  const manualZoomRef = useRef(false);
 
   // ── 이미지·레이어 메뉴(PR-B) ──────────────
   const { busy: imageBusy, runEdit, transformImage, applyLayerFilter, loadActiveLayerCanvas, duplicateLayer, moveLayer, mergeLayers } = useImageOps({
@@ -301,7 +311,25 @@ export default function EditorPage() {
     ZOOM_LEVELS.forEach((z, i) => { if (state.width * z <= aw - 48 && state.height * z <= ah - 96) idx = i; });
     setZoomIdx(idx);
     resetPan();
+    manualZoomRef.current = false;
   }, [state.width, state.height, setZoomIdx, resetPan]);
+
+  // (12-03) 패널을 열고 닫거나 창 크기가 바뀌면 화면에 다시 맞춤 — 단, 사용자가 직접 배율을 바꾼 뒤에는 그 배율을 지킴.
+  // 캔버스 크기가 바뀌면(새 탭·크기 조절) 다시 자동으로.
+  useEffect(() => { manualZoomRef.current = false; fitScreen(); }, [state.width, state.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const area = stageRef.current?.container().closest('main');
+    if (!area || typeof ResizeObserver === 'undefined') return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { if (!manualZoomRef.current) fitScreen(); });
+    });
+    ro.observe(area);
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); };
+  }, [fitScreen]);
+  /** 사용자가 직접 바꾸는 배율(휠·버튼·메뉴·단축키) — 이후 자동 맞춤을 멈춤 */
+  const setZoomByUser: typeof setZoomIdx = useCallback((v) => { manualZoomRef.current = true; setZoomIdx(v); }, [setZoomIdx]);
 
   // ── useEditorProject 훅 ──────────────
   const { 
@@ -484,6 +512,7 @@ export default function EditorPage() {
 
     const handleWheelZoom = (e: WheelEvent) => {
       e.preventDefault();
+      manualZoomRef.current = true;
 
       setZoomIdx((prev: number) => {
         const next = e.deltaY > 0
@@ -785,7 +814,7 @@ export default function EditorPage() {
     peekLayerCanvas, ensureLayerCanvas, redrawLayer, commitLayerChanges,
   });
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const zoomBy = (d: 1 | -1) => setZoomIdx(i => Math.max(0, Math.min(ZOOM_LEVELS.length - 1, i + d)));
+  const zoomBy = (d: 1 | -1) => setZoomByUser(i => Math.max(0, Math.min(ZOOM_LEVELS.length - 1, i + d)));
   const sortedLayers = [...currentFrame.layers].sort((a, b) => a.layerOrder - b.layerOrder);
   const layerPos = sortedLayers.findIndex(l => l.id === currentLayer?.id);
   const stepFrame = (dir: 1 | -1) => {
@@ -806,7 +835,7 @@ export default function EditorPage() {
     [MENU_ACTION.CLEAR_LAYER]: editOps.clearLayer,
     [MENU_ACTION.ZOOM_IN]: () => zoomBy(1),
     [MENU_ACTION.ZOOM_OUT]: () => zoomBy(-1),
-    [MENU_ACTION.ZOOM_ACTUAL]: () => { setZoomIdx(0); resetPan(); },
+    [MENU_ACTION.ZOOM_ACTUAL]: () => { setZoomByUser(0); resetPan(); },
     [MENU_ACTION.MERGE_DOWN]: () => { void mergeLayers('down'); },
     [MENU_ACTION.TOGGLE_LAYER_VISIBLE]: () => { if (currentLayer) toggleVisibility(activeFrameId, currentLayer.id); },
     [MENU_ACTION.TOGGLE_LAYER_LOCK]: () => { if (currentLayer) toggleLayerLock(currentLayer.id); },
@@ -1104,8 +1133,18 @@ export default function EditorPage() {
           />
         </div>
         
-        {/* 우: 파일명 + 저장 */}
+        {/* 우: 되돌리기·다시 실행 + 파일명 + 저장 */}
         <div className="ml-auto flex items-center h-full pr-2">
+          {/* (12-03) 자주 쓰는 되돌리기를 메뉴·단축키 말고 눈에 보이게 */}
+          <div className="flex items-center gap-0.5 pr-2 mr-1 border-r h-6" style={{ borderColor: 'var(--color-outline)' }}>
+            {([['undo', '실행 취소 (Ctrl+Z)', undo, canUndo], ['redo', '다시 실행 (Ctrl+Y)', redo, canRedo]] as const).map(([icon, tip, fn, ok]) => (
+              <button key={icon} type="button" onClick={fn} disabled={!ok} title={tip} aria-label={tip}
+                className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors hover:bg-surface-container-low disabled:opacity-30 disabled:cursor-default"
+                style={{ color: 'var(--color-on-surface-variant)' }}>
+                <span className="material-symbols-outlined text-lg">{icon}</span>
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-1.5 px-3">
             <span className="material-symbols-outlined text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>description</span>
             {editingTitle ? (
@@ -1161,6 +1200,7 @@ export default function EditorPage() {
             setActiveTool = {setActiveTool}
             handleRgbChange={handleRgbChange}
             handleSwapColors={handleSwapColors}
+            handleResetColors={handleResetColors}
 
           />
 
@@ -1249,7 +1289,7 @@ export default function EditorPage() {
               pixelSize = {pixelSize}
               stageRef = {stageRef}
               currentFrame = {currentFrame}
-              setZoomIdx = {setZoomIdx}
+              setZoomIdx = {setZoomByUser}
               ensureLayerCanvas = {ensureLayerCanvas}
 
               canvasProps={{
@@ -1291,7 +1331,7 @@ export default function EditorPage() {
         <div className='flex h-full z-10'>
             <EditorRightSideBar
               activeRightTab={activeRightTab}
-              setActiveRightTab={setActiveRightTab}
+              setActiveRightTab={(v) => { if (hideRightPanel) setAiTool(null); setActiveRightTab(v); }}
               customW = {customW}
               customH = {customH}
               isScaleImage = {isScaleImage}
@@ -1308,7 +1348,8 @@ export default function EditorPage() {
 
           {/* ── 우측 패널 ──────── */}
           <aside className="flex flex-col flex-shrink-0 border-l overflow-y-scroll"
-            style={{ width: 300, background: 'var(--color-surface)', borderColor: 'var(--color-outline)',
+            aria-hidden={hideRightPanel}
+            style={{ width: 300, display: hideRightPanel ? 'none' : undefined, background: 'var(--color-surface)', borderColor: 'var(--color-outline)',
               scrollbarWidth: 'thin', scrollbarColor: 'var(--color-surface-container) transparent' }}>
             {(activeRightTab === 'main' || activeRightTab === 'CanvasSize') && detailLayer === null  && (
               <div>
