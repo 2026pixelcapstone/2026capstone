@@ -30,6 +30,7 @@ export function canvasDataToPpit(
     version: 1,
     canvas: { width: state.width, height: state.height, backgroundColor: '#00000000', fps },
     palette: paletteColors.length > 0 ? { colors: [...paletteColors] } : undefined,
+    ...(state.externalImage ? { source: { externalImage: true } } : {}),
     frames: state.frames.map((f, fi) => ({
       id: f.id || `frame-${fi}`,
       layers: f.layers.map((l, li) => ({
@@ -52,6 +53,7 @@ export function ppitToCanvasData(ppit: PpitFile): CanvasState {
   return {
     width: ppit.canvas.width,
     height: ppit.canvas.height,
+    ...(ppit.source?.externalImage ? { externalImage: true } : {}),
     frames: ppit.frames.map((f, fi) => ({
       id: f.id || `frame-${fi}`,
       duration: f.duration,

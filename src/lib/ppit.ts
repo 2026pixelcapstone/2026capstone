@@ -38,6 +38,8 @@ export interface PpitFile {
   canvas: PpitCanvas
   palette?: PaletteData
   frames: PpitFrame[]
+  /** 출처 정보 — externalImage: 외부 이미지를 넣은 그림(전용 갤러리에 못 올림). 옛 파일엔 없음 */
+  source?: { externalImage?: boolean }
 }
 
 // blendMode → Canvas globalCompositeOperation (NORMAL은 기본 source-over)
@@ -118,7 +120,12 @@ export function parsePpit(text: string): PpitFile {
     },
     palette,
     frames,
+    ...(isExternalSource(d.source) ? { source: { externalImage: true } } : {}),
   }
+}
+
+function isExternalSource(v: unknown): boolean {
+  return typeof v === 'object' && v !== null && (v as Record<string, unknown>).externalImage === true
 }
 
 function clamp01(v: unknown): number {
@@ -201,6 +208,9 @@ export async function renderGifBlob(ppit: PpitFile, framesCanvas?: HTMLCanvasEle
 }
 
 /** PpitFile → .ppit JSON 문자열 (에디터 export·다운로드용). */
+/** 전용 갤러리 = 에디터에서 직접 그린 작품만. 외부 이미지를 넣은 그림은 받지 않음(안내 문구 한 곳) */
+export const EXTERNAL_IMAGE_MESSAGE = '외부 이미지를 가져온 작품은 전용 갤러리에 올릴 수 없어요. 이미지로 내보내 자유 갤러리에 올려 주세요.'
+
 export function serializePpit(ppit: PpitFile): string {
   return JSON.stringify(ppit, null, 2)
 }

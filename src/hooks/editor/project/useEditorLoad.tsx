@@ -64,6 +64,7 @@ export function useEditorLoad(){
                 frames: restoredFrames,
                 isPublic: proj.isPublic,
                 palette: Array.isArray(proj.palette) && proj.palette.length > 0 ? proj.palette : null,
+                externalImage: proj.externalImage === true,
             }
         }catch (error) {
             if (signal.aborted) return null;

@@ -14,6 +14,8 @@ export interface LoadedEditorProject{
   frames: FrameData[];
   isPublic: boolean;
   palette: string[] | null;
+  /** 외부 이미지를 넣은 적이 있는 프로젝트 */
+  externalImage?: boolean;
 }
 
 /** 탭 전환 등으로 되살릴 프로젝트 정보 */
@@ -61,6 +63,8 @@ export interface CanvasState{
   animationTags?: AnimationTag[];
   width : number;
   height: number;
+  /** 외부 이미지(가져오기·시트·붙여넣기)를 넣은 적이 있음 — 전용 갤러리 공유 불가. 되돌리기로도 꺼지지 않음 */
+  externalImage?: boolean;
 }
 
 export interface FrameData{

@@ -88,7 +88,7 @@ export function useEditorIO({ state, activeFrameId, setActiveLayerId, runEdit, p
                 })))
                 : snap.frames;
             return {
-                ...snap, width: nw, height: nh,
+                ...snap, width: nw, height: nh, externalImage: true,
                 frames: frames.map(fr => (fr.id === f.id ? { ...fr, layers: [...fr.layers, newLayer] } : fr)),
             };
         });

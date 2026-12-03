@@ -112,6 +112,7 @@ export function useEditorProject({
                 frames: framesToReset,
                 width: proj.width,
                 height: proj.height,
+                ...(proj.externalImage ? { externalImage: true } : {}),
             }
             reset(loadedState);
             setResourceBaseLine(projectResources(loadedState));
