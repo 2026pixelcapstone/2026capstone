@@ -35,6 +35,8 @@ export interface ProjectSummary {
   height: number
   backgroundColor: string | null
   isPublic: boolean
+  /** 서버가 boolean 이름을 'public'으로 보냄(isPublic 게터 직렬화) — 둘 다 받아 씀 */
+  public?: boolean
   status: string
   createdAt: string
   updatedAt: string

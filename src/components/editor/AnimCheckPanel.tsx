@@ -88,7 +88,7 @@ export default function AnimCheckPanel({ state, activeFrameId, onSelectFrame }: 
   return (
     <div className="p-3 rounded-lg bg-surface-container-low border border-outline space-y-3">
       <p className="text-[11px] text-on-surface-variant leading-relaxed">
-        프레임마다 나머지 프레임과 색을 비교해 <b>튀는 프레임</b>을 찾습니다(색 규칙 검사 — 위치·크기 흔들림은 아직 못 잡음). 그림은 바꾸지 않습니다.
+        다른 프레임과 색이 튀는 프레임을 찾아요.
       </p>
       {tags.length > 0 && (
         <select value={range} onChange={(e) => setRange(e.target.value)}

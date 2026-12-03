@@ -3,6 +3,7 @@ import type { CanvasState } from '../../type/editor'
 import { renderFrames } from '../../lib/editorExport'
 import { checkTiming, MIN_FRAMES, type Step } from '../../lib/animTiming'
 import { toast } from '../../store/toastStore'
+import { AiCard, AiIntro, AiLabel, AiPrimary } from './ai/AiUi'
 
 interface Props {
   state: CanvasState
@@ -20,6 +21,8 @@ interface Result {
   frames: CanvasState['frames']
   w: number
   h: number
+  /** 프레임 그림 줄에 쓸 작은 그림(점검한 순간) */
+  thumbs: string[]
 }
 
 /**
@@ -66,7 +69,8 @@ export default function AnimTimingPanel({ state, activeFrameId, onSelectFrame, o
         setRes(null)
         return
       }
-      setRes({ steps, frameIds: frames.map((f) => f.id), durations, frames: state.frames, w: state.width, h: state.height })
+      setRes({ steps, frameIds: frames.map((f) => f.id), durations, frames: state.frames, w: state.width, h: state.height,
+        thumbs: canvases.map((c) => c.toDataURL()) })
     } catch {
       if (id === reqRef.current) toast.error('점검하지 못했습니다.')
     } finally {
@@ -100,70 +104,116 @@ export default function AnimTimingPanel({ state, activeFrameId, onSelectFrame, o
   const avgFps = res ? Math.round(1000 / (res.durations.reduce((s, d) => s + d, 0) / res.durations.length)) : 0
   const jumps = res?.steps.filter((s) => s.jump) ?? []
   const sames = res?.steps.filter((s) => s.same && !s.wrap) ?? []
+  const issueCount = jumps.length + sames.length
+  /** 프레임 i와 i+1 사이 표시(그림 줄) */
+  const markAfter = (i: number) => {
+    const st = res?.steps.find((s) => s.from === i && !s.wrap)
+    return st?.jump ? 'jump' : st?.same ? 'same' : null
+  }
+  const thumbSide = 44
 
   return (
-    <div className="p-3 rounded-lg bg-surface-container-low border border-outline space-y-3">
-      <p className="text-[11px] text-on-surface-variant leading-relaxed">
-        프레임 사이 움직임을 계산해 <b>큰 점프</b>(프레임을 더 넣으면 부드러워질 곳)와 <b>거의 같은 프레임</b>(합치고 길게 해도 같은 곳)을 알려 줍니다.
-        재생 속도는 작가가 정하는 부분이라 추천 FPS는 내지 않습니다(작가 GIF 분석에서 움직임과 속도 사이 규칙이 뚜렷하지 않았음).
-      </p>
-      {tags.length > 0 && (
-        <select value={range} onChange={(e) => changeRange(e.target.value)}
-          className="w-full text-xs p-1.5 rounded border bg-surface border-outline text-on-surface" aria-label="점검할 범위">
-          <option value="all">전체 프레임</option>
-          {tags.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.fromIndex + 1}~{t.toIndex + 1})</option>)}
-        </select>
-      )}
-      <button type="button" onClick={run} disabled={loading}
-        className="w-full py-1.5 text-xs font-bold rounded-lg text-white bg-primary disabled:opacity-50">
-        {loading ? '점검 중…' : '타이밍 점검'}
-      </button>
+    <div className="space-y-4">
+      <AiIntro title="타이밍 점검" desc="움직임이 크게 튀거나 거의 같은 프레임을 찾아요." />
+      <AiCard>
+        {tags.length > 0 && (
+          <>
+            <AiLabel htmlFor="timing-range">점검할 범위</AiLabel>
+            <select id="timing-range" value={range} onChange={(e) => changeRange(e.target.value)}
+              className="w-full h-9 text-xs px-2 rounded-lg border bg-surface border-outline text-on-surface">
+              <option value="all">전체 프레임</option>
+              {tags.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.fromIndex + 1}~{t.toIndex + 1}번)</option>)}
+            </select>
+          </>
+        )}
+        <AiPrimary onClick={run} disabled={loading}>{loading ? '점검 중…' : '점검하기'}</AiPrimary>
+      </AiCard>
 
       {res && stale && (
-        <p className="text-[11px] text-on-surface-variant" role="status">점검한 뒤 그림·프레임이 바뀌었습니다. 다시 점검해 주세요.</p>
+        <p className="text-xs text-on-surface-variant" role="status">그림이 바뀌었어요. 다시 점검해 주세요.</p>
       )}
 
       {res && !stale && (
-        <div className="space-y-2" role="status">
-          <p className="text-xs font-bold text-on-surface">
-            {res.frameIds.length}프레임 · 평균 {avgFps} FPS — 큰 점프 {jumps.length} · 거의 같은 프레임 {sames.length}
-          </p>
+        <div className="space-y-3" role="status">
+          {/* 요약 */}
+          <div className={`flex items-center gap-2 p-3 rounded-xl border ${issueCount ? 'border-warning/50 bg-warning/10' : 'border-success/50 bg-success/10'}`}>
+            <span className={`material-symbols-outlined text-xl ${issueCount ? 'text-warning' : 'text-success'}`} aria-hidden="true">
+              {issueCount ? 'priority_high' : 'check_circle'}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-on-surface">{issueCount ? `살펴볼 곳 ${issueCount}곳` : '고칠 곳이 없어요'}</div>
+              <div className="text-[11px] text-on-surface-variant">{res.frameIds.length}프레임 · 평균 {avgFps} FPS</div>
+            </div>
+          </div>
 
+          {/* 프레임 그림 줄 — 사이에 ⚡ 크게 튐 / = 거의 같음 */}
+          <div className="rounded-xl border border-outline bg-surface-container-low p-2">
+            <div className="flex items-center overflow-x-auto pb-1" style={{ scrollbarWidth: 'thin' }}>
+              {res.frameIds.map((fid, i) => {
+                const mark = markAfter(i)
+                return (
+                  <div key={fid} className="flex items-center shrink-0">
+                    <button type="button" onClick={() => onSelectFrame(fid)} title={`${num(fid)}번 프레임 보기`}
+                      className={`flex flex-col items-center gap-0.5 rounded-md p-0.5 ${fid === activeFrameId ? 'ring-2 ring-primary' : ''}`}>
+                      <img src={res.thumbs[i]} alt={`${num(fid)}번 프레임`} className="checkerboard rounded"
+                        style={{ width: thumbSide, height: thumbSide, objectFit: 'contain', imageRendering: 'pixelated' }} />
+                      <span className="text-[10px] text-on-surface-variant tabular-nums">{num(fid)}</span>
+                    </button>
+                    {i < res.frameIds.length - 1 && (
+                      <span className={`w-5 text-center text-sm font-bold ${mark === 'jump' ? 'text-warning' : mark === 'same' ? 'text-primary' : 'text-outline'}`}
+                        title={mark === 'jump' ? '크게 튐' : mark === 'same' ? '거의 같음' : ''} aria-hidden="true">
+                        {mark === 'jump' ? '⚡' : mark === 'same' ? '=' : '·'}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-1 flex gap-3 text-[10px] text-on-surface-variant">
+              <span><b className="text-warning">⚡</b> 크게 튐</span><span><b className="text-primary">=</b> 거의 같음</span>
+            </div>
+          </div>
+
+          {/* 살펴볼 곳 */}
           {jumps.map((s) => {
             const a = res.frameIds[s.from], b = res.frameIds[s.to]
             return (
-              <button type="button" key={`j${s.from}`} onClick={() => onSelectFrame(b)}
-                className={`w-full p-2 rounded border text-left text-[11px] ${b === activeFrameId ? 'border-primary' : 'border-outline'} hover:bg-surface`}>
-                <div className="font-bold text-on-surface">큰 점프 · 프레임 {num(a)} → {num(b)}{s.wrap ? ' (반복 이음)' : ''}</div>
-                <div className="text-on-surface-variant">이동 {s.move.toFixed(1)}칸 · 바뀐 칸 {(s.changed * 100).toFixed(0)}% — 사이에 프레임을 넣으면 부드러워집니다</div>
-              </button>
+              <div key={`j${s.from}`} className="p-3 rounded-xl border border-outline space-y-2">
+                <div className="flex items-start gap-2">
+                  <span className="text-warning text-base leading-none" aria-hidden="true">⚡</span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-on-surface">
+                      {s.wrap ? `마지막 → 첫 프레임: 반복될 때 크게 튀어요` : `${num(a)} → ${num(b)}번: 움직임이 커요`}
+                    </div>
+                    <div className="text-[11px] text-on-surface-variant">사이에 한 장을 넣으면 부드러워져요.</div>
+                  </div>
+                </div>
+                <button type="button" onClick={() => onSelectFrame(b)}
+                  className="h-8 px-3 rounded-lg border border-outline text-xs text-on-surface hover:bg-surface-container">{num(b)}번 보기</button>
+              </div>
             )
           })}
 
           {sames.map((s) => {
             const a = res.frameIds[s.from], b = res.frameIds[s.to]
             return (
-              <div key={`s${s.from}`} className="p-2 rounded border border-outline text-[11px] space-y-1">
-                <div className="font-bold text-on-surface">거의 같은 프레임 · {num(a)}·{num(b)}</div>
-                <div className="text-on-surface-variant">바뀐 칸 {(s.changed * 100).toFixed(1)}% — 하나로 합치고 길이를 더하면({res.durations[s.from]}+{res.durations[s.to]}ms) 같은 움직임</div>
-                <div className="flex gap-1">
-                  <button type="button" onClick={() => onSelectFrame(b)} className="px-2 py-0.5 rounded border border-outline hover:bg-surface">보기</button>
-                  <button type="button" onClick={() => merge(a, b)} className="px-2 py-0.5 rounded border border-primary text-primary hover:bg-surface">합치기</button>
+              <div key={`s${s.from}`} className="p-3 rounded-xl border border-outline space-y-2">
+                <div className="flex items-start gap-2">
+                  <span className="text-primary text-base font-bold leading-none" aria-hidden="true">=</span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-on-surface">{num(a)}·{num(b)}번: 거의 같아요</div>
+                    <div className="text-[11px] text-on-surface-variant">하나로 합쳐도 똑같이 움직여요(길이는 더해져요).</div>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => onSelectFrame(b)}
+                    className="h-8 px-3 rounded-lg border border-outline text-xs text-on-surface hover:bg-surface-container">보기</button>
+                  <button type="button" onClick={() => merge(a, b)}
+                    className="h-8 px-3 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90">하나로 합치기</button>
                 </div>
               </div>
             )
           })}
-
-          <details className="text-[11px] text-on-surface-variant">
-            <summary className="cursor-pointer">구간별 숫자</summary>
-            <ul className="mt-1 space-y-0.5 tabular-nums">
-              {res.steps.map((s) => (
-                <li key={`r${s.from}`}>
-                  {num(res.frameIds[s.from])}→{num(res.frameIds[s.to])}: 이동 {s.move.toFixed(1)}칸 · 바뀐 칸 {(s.changed * 100).toFixed(0)}% · 초당 {s.perSec.toFixed(0)}칸
-                </li>
-              ))}
-            </ul>
-          </details>
         </div>
       )}
     </div>

@@ -14,6 +14,7 @@ import { WorkCard, AssetCard, LibraryAssetCard, UserCard, EmptyTab, GridSkeleton
 import PaletteCard from '../components/palette/PaletteCard'
 import ProfileImageField from '../components/profile/ProfileImageField'
 import AccountSettings from '../components/profile/AccountSettings'
+import ProjectManager from '../components/profile/ProjectManager'
 
 const TABS: ProfileTab[] = [
   { key: 'works',      label: '작품',           icon: 'palette',  private: false },
@@ -247,38 +248,9 @@ export default function MyPage() {
             : <CardGrid variant="user">{followers.map(u => <UserCard key={u.userId} user={u} />)}</CardGrid>
           )}
 
-          {/* 저장된 프로젝트 */}
+          {/* 저장된 프로젝트 — 열기·이름 바꾸기·삭제·여러 개 삭제·정렬·검색(12-03) */}
           {tab === 'saved' && !tabFailed && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-              {projects.map(p => (
-                <Link key={p.projectId} to={`/editor?projectId=${p.projectId}`}
-                  className="group rounded-xl border overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-xl"
-                  style={{ background: 'var(--color-surface-container)', borderColor: 'var(--color-outline)' }}>
-                  <div className="aspect-video checkerboard bg-surface">
-                    {p.thumbnailUrl
-                      ? <img src={p.thumbnailUrl} alt={p.title} className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
-                      : <div className="w-full h-full" style={{ background: 'linear-gradient(135deg, var(--color-surface), var(--color-surface-container))' }} />
-                    }
-                  </div>
-                  <div className="p-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-sm">{p.title}</div>
-                      <div className="text-xs mt-0.5" style={{ color: 'var(--color-on-surface-variant)' }}>
-                        {p.width}×{p.height} · {new Date(p.updatedAt).toLocaleDateString('ko-KR')}
-                      </div>
-                    </div>
-                    <span className="material-symbols-outlined text-base opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{ color: 'var(--color-on-surface-variant)' }}>arrow_forward</span>
-                  </div>
-                </Link>
-              ))}
-              {isLoaded('saved') && projects.length === 0 && (
-                <div className="col-span-full flex flex-col items-center justify-center py-20 gap-3">
-                  <span className="material-symbols-outlined text-4xl" style={{ color: 'var(--color-outline)' }}>folder_open</span>
-                  <p className="text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>저장된 프로젝트가 없습니다.</p>
-                </div>
-              )}
-            </div>
+            <ProjectManager projects={projects} loaded={isLoaded('saved')} onChanged={() => reload('saved')} />
           )}
 
           {/* 구매/받은 에셋 */}

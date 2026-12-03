@@ -5,7 +5,7 @@ import { toast } from '../../../store/toastStore'
 import { getErrorMessage } from '../../../lib/errorUtils'
 import { extractUsedColors } from '../../../utils/colorExtract'
 import type { AiTool } from '../../../type/editor'
-import { AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiResultHead, AiSeg, AiSecondary } from './AiUi'
+import { AiCard, AiIntro, AiLabel, AiPrimary, AiResultHead, AiSeg, AiSecondary } from './AiUi'
 
 type ColorTool = Extract<AiTool, 'palette' | 'tagColor' | 'concept'>
 
@@ -112,7 +112,7 @@ export default function AiColorPanel({ mode, setMode, stageRef, colors, setColor
 
   return (
     <div className="space-y-4">
-      <AiIntro title="색 추천" desc="지금 그림·태그·설명 중 하나로 어울리는 색을 받아요. 색을 누르면 전경색이 되고, 한 번에 팔레트에도 넣을 수 있어요." />
+      <AiIntro title="색 추천" desc="지금 그림·태그·설명으로 어울리는 색을 받아요." />
       <AiCard>
         <AiLabel>무엇으로 찾을까요</AiLabel>
         <AiSeg label="색을 찾는 방법" value={mode} onChange={setMode} disabled={!!loading}
@@ -178,11 +178,6 @@ export default function AiColorPanel({ mode, setMode, stageRef, colors, setColor
           다른 방법으로 받은 색 보기
         </AiSecondary>
       )}
-
-      <AiNotes>
-        <p>지금 그림으로 찾으면 캔버스 그림과 쓰인 색을 함께 보내요.</p>
-        <p>태그는 쉼표로 여러 개, 설명은 500자까지예요. 설명으로 찾으면 우리 갤러리의 관련 작품도 보여 줘요.</p>
-      </AiNotes>
     </div>
   )
 }

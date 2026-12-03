@@ -4,7 +4,7 @@ import { aiApi } from '../../api/aiApi'
 import { renderFrames } from '../../lib/editorExport'
 import { toast } from '../../store/toastStore'
 import { getErrorMessage, getErrorStatus } from '../../lib/errorUtils'
-import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiZoomButton } from './ai/AiUi'
+import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiZoomButton } from './ai/AiUi'
 
 interface Props {
   state: CanvasState
@@ -256,7 +256,7 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
 
   return (
     <div className="space-y-4">
-      <AiIntro title="중간 동작 제안" desc="고른 두 프레임 사이에 들어갈 한 장을 AI가 그려요. 작가가 손볼 초안으로 쓰세요." />
+      <AiIntro title="중간 동작 제안" desc="두 프레임 사이 한 장을 AI가 초안으로 그려요." />
       <AiCard>
         <AiLabel>사이를 채울 두 프레임</AiLabel>
         <div className="flex items-center gap-2">
@@ -294,12 +294,6 @@ export default function InbetweenPanel({ state, activeFrameId, onInsert }: Props
           <AiPrimary onClick={insert} disabled={busy}>두 프레임 사이에 넣기</AiPrimary>
         </div>
       )}
-
-      <AiNotes>
-        <p>작은 동작(모양 변화·눈 깜빡임)에 잘 맞고, 팔·꼬리를 크게 돌리는 동작은 어색할 수 있어요.</p>
-        <p>후보마다 결과가 꽤 달라서 여러 개 중 고르는 게 좋아요. 한 장에 1~2분, 캔버스 긴 변 {MAX_SIDE}칸까지.</p>
-        <p>넣은 프레임은 '가운데 프레임(AI 제안)' 이름으로 앞 프레임 바로 뒤에 들어가요.</p>
-      </AiNotes>
 
       <AiBigView open={bigOpen} onClose={() => setBigOpen(false)} title={`중간 동작 · 후보 ${pick + 1} / ${cands.length}`}
         side={(<>
