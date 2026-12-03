@@ -48,6 +48,8 @@ export interface ProjectResponse extends ProjectSummary {
   canvasResponse: CanvasResponse
   /** 프로젝트 팔레트(저장한 적 없으면 null) */
   palette?: string[] | null
+  /** 외부 이미지를 넣은 적이 있음(전용 갤러리 공유 불가) */
+  externalImage?: boolean
 }
 
 export interface ProjectUpdateResponse{
@@ -73,6 +75,8 @@ export interface CanvasSaveRequest {
   frameSaveRequests: FrameSaveRequest[];
   /** 프로젝트 팔레트(#RRGGBB·#RRGGBBAA, 최대 256) — 안 보내면 서버가 기존 값 유지 */
   palette?: string[];
+  /** true면 서버가 '외부 이미지 사용' 표시를 켬(끄지는 않음) */
+  externalImage?: boolean;
   width: number;
   height: number;
 }

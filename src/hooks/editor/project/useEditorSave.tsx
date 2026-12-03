@@ -154,6 +154,7 @@ export const useEditorSave = ({
                 ...(saveProjectOptions.palette ? { palette: saveProjectOptions.palette.filter(c => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(c)).slice(0, 256) } : {}),
                 width: state.width,
                 height: state.height,
+                ...(state.externalImage ? { externalImage: true } : {}),
             }
            
             // 프로젝트 생성(Create) 또는 갱신(Update) 분기 조율

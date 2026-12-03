@@ -27,6 +27,9 @@ interface EditorToolProps{
     handleRgbChange: (channel: "r" | "g" | "b", value: number) => void;
     handleSwapColors: () => void;
     handleResetColors?: () => void;
+    /** 색 칸 아래 빠른 고르기(오른쪽 팔레트가 숨는 좁은 화면·AI 사용 중에도 쓰도록) — 고르기만, 편집은 오른쪽 팔레트 */
+    recentColors?: string[];
+    paletteColors?: string[];
 }
 
 export function EditorToolBar({
@@ -42,7 +45,16 @@ export function EditorToolBar({
     handleRgbChange,
     handleSwapColors,
     handleResetColors,
+    recentColors = [],
+    paletteColors = [],
 }: EditorToolProps){
+    const isFg = (c: string) => c.toLowerCase() === fgColor.toLowerCase();
+    const swatch = (c: string, label: string) => (
+        <button key={c} type="button" title={c} aria-label={`${label} ${c}`} aria-pressed={isFg(c)}
+            onClick={() => setFgColor(c)}
+            className="w-full aspect-square rounded-[4px] border cursor-pointer hover:scale-110 transition-transform"
+            style={{ background: c, borderColor: isFg(c) ? 'var(--color-on-surface)' : 'var(--color-outline)', borderWidth: isFg(c) ? 2 : 1 }} />
+    );
 
     const [isHexModal, setIsHexModal] = useState(false);
     const [modalPos, setModalPos] = useState({ top: 0, left: 0 });
@@ -126,6 +138,24 @@ export function EditorToolBar({
                     )}
                 </div>
             </div>
+
+            {/* 최근 색·팔레트 — 남는 높이를 채우고, 넘치면 팔레트 칸 안에서만 스크롤 */}
+            {recentColors.length > 0 && (
+                <div className="w-full px-2 pb-2" aria-label="최근 쓴 색">
+                    <p className="px-1 pb-1 text-[10px] font-bold tracking-wider" style={{ color: 'var(--color-on-surface-variant)' }}>최근</p>
+                    <div className="grid grid-cols-4 gap-1">
+                        {recentColors.slice(0, 8).map(c => swatch(c, '최근 색'))}
+                    </div>
+                </div>
+            )}
+            {paletteColors.length > 0 && (
+                <div className="w-full px-2 pb-2 flex-1 min-h-[64px] flex flex-col" aria-label="팔레트 색">
+                    <p className="px-1 pb-1 text-[10px] font-bold tracking-wider flex-shrink-0" style={{ color: 'var(--color-on-surface-variant)' }}>팔레트</p>
+                    <div className="grid grid-cols-4 gap-1 content-start overflow-y-auto min-h-0 flex-1 p-0.5" style={{ scrollbarWidth: 'thin' }}>
+                        {paletteColors.map(c => swatch(c, '팔레트 색'))}
+                    </div>
+                </div>
+            )}
 
             <ColorPickerModal
                 isOpen = {isHexModal}

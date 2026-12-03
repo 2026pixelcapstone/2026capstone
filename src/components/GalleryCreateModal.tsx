@@ -12,7 +12,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOADABLE_IMAGE_ACCEPT, filterUploada
 import { challengeEntryMessage, type ChallengeEntryResult } from '../api/challengeApi'
 import ChallengeEntryCheckbox from './challenge/ChallengeEntryCheckbox'
 import {
-  parsePpit, compositeAllFrames, renderThumbnailBlob, renderGifBlob, ppitTextToFile,
+  parsePpit, compositeAllFrames, renderThumbnailBlob, renderGifBlob, ppitTextToFile, EXTERNAL_IMAGE_MESSAGE,
   type PpitFile,
 } from '../lib/ppit'
 
@@ -272,6 +272,10 @@ export default function GalleryCreateModal({ type, isOpen, onClose, editPost, on
       const text = e.target?.result as string
       try {
         const ppit = parsePpit(text)
+        if (ppit.source?.externalImage) {
+          setParseError(EXTERNAL_IMAGE_MESSAGE)
+          return
+        }
         if (ppit.canvas.width > MAX_CANVAS_SIZE || ppit.canvas.height > MAX_CANVAS_SIZE) {
           setParseError(`캔버스가 너무 큽니다. (최대 ${MAX_CANVAS_SIZE}px)`)
           return

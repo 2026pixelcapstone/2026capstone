@@ -15,6 +15,7 @@ import { toast } from '../store/toastStore'
 import { getErrorMessage } from '../lib/errorUtils'
 import { useEmailGate } from '../hooks/useEmailGate'
 import { useActiveCommissions, ACTIVE_STATUS_LABEL } from '../hooks/useActiveCommissions'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 
 // 커미션 페이지 상단 탭
 type CommissionTab = 'artists' | 'requests' | 'mine'
@@ -331,6 +332,11 @@ export default function CommissionPage() {
   const [showServiceModal, setShowServiceModal] = useState(false)
   const [serviceForm, setServiceForm] = useState<ArtistServiceCreateRequest>(EMPTY_SERVICE_FORM)
   const [serviceSubmitting, setServiceSubmitting] = useState(false)
+  // 의뢰·서비스 등록 창: Esc로 닫기·Tab 가두기(등록 중엔 안 닫힘)
+  const requestModalRef = useRef<HTMLDivElement>(null)
+  const serviceModalRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(showModal, requestModalRef, () => { if (!submitting) setShowModal(false) })
+  useFocusTrap(showServiceModal, serviceModalRef, () => { if (!serviceSubmitting) setShowServiceModal(false) })
   const [serviceError, setServiceError] = useState('')
 
   // 내 커미션 탭 (로그인 시)
@@ -1091,7 +1097,7 @@ export default function CommissionPage() {
           style={{ background: 'rgba(0,0,0,0.7)' }}
           role="dialog" aria-modal="true" aria-labelledby="request-modal-title"
           onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
-          <div className="w-full max-w-lg rounded-2xl border p-6"
+          <div ref={requestModalRef} className="w-full max-w-lg rounded-2xl border p-6"
             style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
             <div className="flex items-center justify-between mb-6">
               <h2 id="request-modal-title" className="text-lg font-bold">의뢰 등록하기</h2>
@@ -1191,7 +1197,7 @@ export default function CommissionPage() {
           style={{ background: 'rgba(0,0,0,0.7)' }}
           role="dialog" aria-modal="true" aria-labelledby="service-modal-title"
           onClick={e => { if (e.target === e.currentTarget) setShowServiceModal(false) }}>
-          <div className="w-full max-w-lg rounded-2xl border p-6 max-h-[90vh] overflow-y-auto"
+          <div ref={serviceModalRef} className="w-full max-w-lg rounded-2xl border p-6 max-h-[90vh] overflow-y-auto"
             style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
             <div className="flex items-center justify-between mb-6">
               <h2 id="service-modal-title" className="text-lg font-bold">서비스 등록하기</h2>

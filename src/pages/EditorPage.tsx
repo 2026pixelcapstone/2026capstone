@@ -39,6 +39,7 @@ import { AdjustTab, ImageAdjustModal } from '../components/editor/ImageAdjustMod
 import { ExportModal, ExportTab } from '../components/editor/ExportModal'
 import { useEditorIO } from '../hooks/editor/useEditorIO'
 import GalleryCreateModal from '../components/GalleryCreateModal'
+import { EXTERNAL_IMAGE_MESSAGE } from '../lib/ppit'
 import { useSelection } from '../hooks/editor/useSelection'
 import { useFrameOps } from '../hooks/editor/useFrameOps'
 import { GamePreviewModal } from '../components/editor/GamePreviewModal'
@@ -170,6 +171,12 @@ export default function EditorPage() {
     setActiveLayerId,
     setUnsaved,
   });
+  // 프레임이 1장 → 2장 이상이 되면(애니메이션 불러오기·탭 전환·프레임 추가) 프레임 패널을 펼침 — 접힌 채면 애니메이션인지 모름.
+  // 2장 이상인 동안 사용자가 접으면 그대로 둠(바뀌는 순간에만 펼침)
+  const multiFrame = state.frames.length >= 2;
+  useEffect(() => {
+    if (multiFrame) setShowFramePanel(true);
+  }, [multiFrame, setShowFramePanel]);
   // 활성화된 프레임 찾기
   const currentFrame = state.frames.find((f) => f.id === activeFrameId) ?? state.frames[0];
   // 활성화된 레이어 찾기
@@ -434,9 +441,10 @@ export default function EditorPage() {
   ].filter(pl => pl.colors.length >= 2);
 
   const shareGallery = useCallback((challenge: boolean) => {
+    if (state.externalImage) { toast.error(EXTERNAL_IMAGE_MESSAGE); return; }
     try { setShareFile({ file: buildPpitFile(), challenge }); }
     catch { toast.error('공유할 파일을 만들지 못했어요.'); }
-  }, [buildPpitFile]);
+  }, [buildPpitFile, state.externalImage]);
 
   const {handleExportImage, handleExportPpit } = useEditorExport({
     stageRef,
@@ -935,7 +943,10 @@ export default function EditorPage() {
           initialFps={fps}
           onClose={() => setImportSheetOpen(false)}
           onImport={async canvasData => {
-            const ok = await runEdit('스프라이트 시트 가져오기', snap => appendSpritesheet(snap, canvasData));
+            const ok = await runEdit('스프라이트 시트 가져오기', async snap => {
+              const next = await appendSpritesheet(snap, canvasData);
+              return next ? { ...next, externalImage: true } : next;
+            });
             if (ok) {
               setIsPlaying(false);
               setActiveAnimId(null);
@@ -1201,7 +1212,8 @@ export default function EditorPage() {
             handleRgbChange={handleRgbChange}
             handleSwapColors={handleSwapColors}
             handleResetColors={handleResetColors}
-
+            recentColors={recentColors}
+            paletteColors={paletteColors}
           />
 
          {/* ── 프레임 패널 ── */}

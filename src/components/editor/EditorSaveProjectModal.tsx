@@ -85,8 +85,10 @@ export default function EditorSaveProjectModal({
                             }} 
                             style={{
                                 ...styles.cancelButton,
-                                backgroundColor: saving ? '#9ca3af': isCancelHovered ? '#0056b3' : '#007bff',
-                                color: '#ffffff',
+                                // 취소 = 테두리 버튼(저장과 구분)
+                                backgroundColor: isCancelHovered && !saving ? 'var(--color-surface-container-high)' : 'transparent',
+                                border: '1px solid var(--color-outline)',
+                                color: saving ? 'var(--color-on-surface-variant)' : 'var(--color-on-surface)',
                             }}
                         >
                             취소

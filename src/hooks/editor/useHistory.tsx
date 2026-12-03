@@ -23,6 +23,11 @@ type HistoryAction =
     | {type: "RESTORE"; history: HistoryState};
 
 // 3. 순수 리듀서 함수 (Side-effect 없음, 예측 가능성 높음)
+/** 외부 이미지 표시는 한 번 켜지면 되돌리기·다시 실행으로도 꺼지지 않음 */
+function keepExternal(target: CanvasState, current: CanvasState): CanvasState {
+    return current.externalImage && !target.externalImage ? { ...target, externalImage: true } : target;
+}
+
 function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
     const { past, present, future } = state;
 
@@ -67,7 +72,7 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
 
             return {
                 past: newPast,
-                present: previous, 
+                present: keepExternal(previous, present), 
                 future: [present, ...future], // 현재 상태는 future의 맨 앞으로
             }
         }
@@ -80,7 +85,7 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
             const newPast = [...past, present];
             return {
                 past: newPast,
-                present: next,
+                present: keepExternal(next, present),
                 future: newFuture
             }
         }
