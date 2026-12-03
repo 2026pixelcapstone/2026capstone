@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { authApi } from '../api/authApi'
 import NotificationBell from './NotificationBell'
@@ -8,6 +8,15 @@ import { useEmailGate } from '../hooks/useEmailGate'
 
 export default function Navbar() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  // 작품 검색 — Enter면 자유 갤러리 검색 결과로(전엔 입력만 되고 아무 동작이 없었음)
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = query.trim()
+    if (!q) return
+    navigate(`/gallery/free?q=${encodeURIComponent(q)}`)
+  }
   const { isLoggedIn, user, logout } = useAuthStore()
   const { blocked: gateBlocked, message: gateMessage } = useEmailGate()
   const [galleryOpen, setGalleryOpen] = useState(false)
@@ -126,15 +135,20 @@ export default function Navbar() {
         <div className="flex items-center space-x-4">
 
           {/* 검색창 */}
-          <div className="relative hidden lg:block">
+          <form role="search" onSubmit={submitSearch} className="relative hidden lg:block">
             <input
+              type="search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              maxLength={100}
+              aria-label="작품 검색"
               className="rounded-full py-2.5 pl-11 pr-5 w-72 text-sm outline-none"
               placeholder="작품 검색..."
               style={{ background: 'var(--color-surface-container)', color: 'var(--color-on-surface)' }}
             />
             <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-xl"
               style={{ color: 'var(--color-on-surface-variant)' }}>search</span>
-          </div>
+          </form>
 
           {isLoggedIn ? (
             <div className="flex items-center space-x-1">

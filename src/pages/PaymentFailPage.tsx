@@ -8,6 +8,8 @@ export default function PaymentFailPage() {
   const [params] = useSearchParams()
   const message = params.get('message') || '결제가 취소되었거나 실패했습니다.'
   const code = params.get('code')
+  // 에셋 결제(orderId asset_…)면 에셋 스토어로, 그 밖(커미션)은 내 커미션으로
+  const isAsset = (params.get('orderId') ?? '').startsWith('asset_')
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6"
@@ -17,10 +19,10 @@ export default function PaymentFailPage() {
         <p className="font-bold">결제가 완료되지 않았습니다</p>
         <p className="text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>{message}</p>
         {code && <p className="text-xs" style={{ color: 'var(--color-outline-strong)' }}>오류 코드: {code}</p>}
-        <Link to="/commission?tab=mine"
+        <Link to={isAsset ? '/assets' : '/commission?tab=mine'}
           className="mt-2 px-5 py-2.5 rounded-xl font-bold text-sm"
           style={{ background: 'var(--color-primary)', color: '#fff' }}>
-          내 커미션으로 돌아가기
+          {isAsset ? '에셋 스토어로 돌아가기' : '내 커미션으로 돌아가기'}
         </Link>
       </div>
     </div>

@@ -99,7 +99,7 @@ export default function SignupPage() {
         <div className="rounded-2xl p-8 shadow-2xl"
           style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)' }}>
           <h1 className="text-2xl font-bold mb-1">회원가입</h1>
-          <p className="text-sm mb-8" style={{ color: 'var(--color-on-surface-variant)' }}>무료로 시작하세요. 언제든 취소 가능해요.</p>
+          <p className="text-sm mb-8" style={{ color: 'var(--color-on-surface-variant)' }}>가입은 무료예요. 바로 그리고 공유해 보세요.</p>
 
           <form className="space-y-5" onSubmit={handleSubmit}>
             {/* 사용자 이름 */}
