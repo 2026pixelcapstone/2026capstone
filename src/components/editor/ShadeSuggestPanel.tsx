@@ -7,7 +7,7 @@ import {
   SHADE_GEN_ANGLES, SHADE_GEN_MAX_SIDE, SHADE_MAX_SIDE, SHADE_MIN_OPAQUE, buildShadeOverlay, cropOpaque,
   agreeWithQuick, isValidShadeResult, rgbaToCanvas, shadeGenToResult, toLayerPixelData, type ShadeCrop,
 } from '../../lib/shadeSuggest'
-import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiNotes, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiSeg, AiZoomButton } from './ai/AiUi'
+import { AiBigView, AiCandPicker, AiCard, AiIntro, AiLabel, AiPrimary, AiProgress, AiResultHead, AiSecondary, AiSeg, AiZoomButton } from './ai/AiUi'
 
 const GEN_POLL_MS = 2000
 const GEN_POLL_FAILS = 5 // 상태 묻기가 연달아 이만큼 실패하면 멈춤(작업은 남겨 두고 다시 누르면 이어서 물음)
@@ -342,7 +342,7 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
 
   return (
     <div className="space-y-4">
-      <AiIntro title="명암 제안" desc="평면 그림에 빛 방향에 맞는 명암을 제안해요. 결과는 새 레이어로 들어가 원본은 그대로예요." />
+      <AiIntro title="명암 제안" desc="빛 방향에 맞는 명암을 새 레이어로 얹어요." />
       <AiCard>
         <AiLabel>방식</AiLabel>
         <AiSeg label="명암 방식" value={engine} onChange={setEngine} disabled={!!gen || loading}
@@ -387,13 +387,6 @@ export default function ShadeSuggestPanel({ stageRef, frameId, canvasW, canvasH,
           <AiPrimary onClick={handleAdd} disabled={overlay.changed === 0 || !!sizeChanged}>새 레이어로 추가</AiPrimary>
         </div>
       )}
-
-      <AiNotes>
-        <p>AI 명암은 1분 안팎 걸리고 누를 때마다 결과가 달라요. 그림 부분 긴 변 {SHADE_GEN_MAX_SIDE}칸까지예요.</p>
-        <p>AI 명암은 과하지 않게, 빠른 명암과 같은 쪽(둘 다 그늘·둘 다 밝음)인 칸만 남겨요.</p>
-        <p>빠른 명암은 바로 나오고 {SHADE_MAX_SIDE}×{SHADE_MAX_SIDE}칸까지, 같은 사람은 5초에 한 번 받을 수 있어요.</p>
-        <p>결과는 요청한 순간의 그림 기준이에요. 그 뒤에 그림을 고쳤다면 다시 받아 주세요.</p>
-      </AiNotes>
 
       <AiBigView open={bigOpen && !!snap} onClose={() => setBigOpen(false)}
         title={snap?.source === 's1' && candIdx >= 0 ? `명암 · 후보 ${candIdx + 1} / ${cands.length}` : '명암 결과'}
