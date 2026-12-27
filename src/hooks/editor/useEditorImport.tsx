@@ -1,4 +1,5 @@
 import { MIN_DURATION_30FPS } from "../../constants/editor/editor";
+import { markImported } from "../../lib/editorAutosave";
 import { parsePpit, PPIT_DEFAULT_FPS } from "../../lib/ppit";
 import { CanvasState } from "../../type/editor";
 import { ppitToCanvasData } from "../../utils/ppitConvert";
@@ -23,10 +24,12 @@ export function useEditorImport({
     const safeDuration = Math.round(Math.max(MIN_DURATION_30FPS, 1000 / Math.max(1, importedFps)));
 
     // 변환된 duration을 모든 프레임에 일괄 적용하여 저장
-    replaceProject({
+    const imported: CanvasState = {
         ...cd,
         frames: cd.frames.map(f => ({ ...f, duration: safeDuration }))
-    }, title);
+    };
+    markImported(imported);
+    replaceProject(imported, title);
     }, [replaceProject]);
 
     return{ loadPpitText }
