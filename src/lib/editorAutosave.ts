@@ -29,6 +29,19 @@ export interface AutosaveSession {
     tabs: AutosaveTab[];
 }
 
+// 파일·작품에서 불러온 그대로인 그림. 고치면 CanvasState가 새 객체로 바뀌어 저절로 빠짐
+const importedAsIs = new WeakSet<CanvasState>();
+
+/** 불러온 직후의 그림으로 표시 — 손대기 전에는 원본을 다시 열 수 있으니 자동 저장하지 않음 */
+export function markImported(canvas: CanvasState): void {
+    importedAsIs.add(canvas);
+}
+
+/** 불러온 뒤 아직 그림을 고치지 않았는지 */
+export function isUntouchedImport(canvas: CanvasState): boolean {
+    return importedAsIs.has(canvas);
+}
+
 /** 이 페이지의 세션 id(새로고침하면 바뀜) */
 export const AUTOSAVE_SESSION_ID = crypto.randomUUID();
 

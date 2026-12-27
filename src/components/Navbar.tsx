@@ -1,10 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { authApi } from '../api/authApi'
 import NotificationBell from './NotificationBell'
 import { toast } from '../store/toastStore'
 import { useEmailGate } from '../hooks/useEmailGate'
+
+const NAV_LINKS = [
+  { label: '에셋 스토어', to: '/assets',     icon: 'storefront' },
+  { label: '에디터',     to: '/editor',     icon: 'brush' },
+  { label: '커미션',     to: '/commission', icon: 'handshake' },
+  { label: '커뮤니티',   to: '/community',  icon: 'groups' },
+]
+const GALLERY_LINKS = [
+  { label: '자유 갤러리', to: '/gallery/free',      icon: 'photo_library' },
+  { label: '전용 갤러리', to: '/gallery/exclusive', icon: 'grid_view' },
+]
 
 export default function Navbar() {
   const location = useLocation()
@@ -15,11 +26,26 @@ export default function Navbar() {
     e.preventDefault()
     const q = query.trim()
     if (!q) return
+    setMenuOpen(false)
     navigate(`/gallery/free?q=${encodeURIComponent(q)}`)
   }
   const { isLoggedIn, user, logout } = useAuthStore()
   const { blocked: gateBlocked, message: gateMessage } = useEmailGate()
   const [galleryOpen, setGalleryOpen] = useState(false)
+  // 좁은 화면(768px 미만) 메뉴
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   const handleLogout = async () => {
     try {
@@ -39,10 +65,10 @@ export default function Navbar() {
   return (
     <nav className="fixed top-0 w-full z-50 border-b"
       style={{ background: 'color-mix(in srgb, var(--color-surface) 95%, transparent)', backdropFilter: 'blur(20px)', borderColor: 'var(--color-surface-container)' }}>
-      <div className="flex justify-between items-center h-20 px-8 max-w-[1440px] mx-auto">
+      <div className="flex justify-between items-center h-20 px-4 md:px-8 max-w-[1440px] mx-auto">
 
         {/* 로고 */}
-        <Link to="/" className="text-3xl font-bold tracking-tighter hover:opacity-80 transition-opacity"
+        <Link to="/" className="text-2xl md:text-3xl font-bold tracking-tighter hover:opacity-80 transition-opacity"
           style={{ color: 'var(--color-primary)', fontFamily: 'Galmuri11' }}>
           PixelPilot
         </Link>
@@ -98,12 +124,7 @@ export default function Navbar() {
           </div>
 
           {/* 나머지 링크 */}
-          {[
-            { label: '에셋 스토어', to: '/assets' },
-            { label: '에디터',     to: '/editor' },
-            { label: '커미션',     to: '/commission' },
-            { label: '커뮤니티',   to: '/community' },
-          ].map(link => {
+          {NAV_LINKS.map(link => {
             const active = location.pathname.startsWith(link.to)
             // 에디터는 콘텐츠 생성(저장)이 미인증 차단 대상 → 진입 자체를 비활성 + 호버 안내
             if (link.to === '/editor' && gateBlocked) {
@@ -132,7 +153,7 @@ export default function Navbar() {
         </div>
 
         {/* 우측 영역 */}
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-1 md:space-x-4">
 
           {/* 검색창 */}
           <form role="search" onSubmit={submitSearch} className="relative hidden lg:block">
@@ -168,7 +189,7 @@ export default function Navbar() {
                 )}
               </Link>
               <button onClick={handleLogout}
-                className="p-2.5 rounded-lg transition-all hover:bg-surface-container-low"
+                className="hidden md:block p-2.5 rounded-lg transition-all hover:bg-surface-container-low"
                 style={{ color: 'var(--color-on-surface-variant)' }}
                 title="로그아웃">
                 <span className="material-symbols-outlined text-2xl">logout</span>
@@ -177,7 +198,7 @@ export default function Navbar() {
           ) : (
             <div className="flex items-center gap-2">
               <Link to="/login"
-                className="px-4 py-2 rounded-xl text-sm font-bold transition-colors hover:bg-surface-container-low"
+                className="hidden md:block px-4 py-2 rounded-xl text-sm font-bold transition-colors hover:bg-surface-container-low"
                 style={{ color: 'var(--color-on-surface-variant)' }}>
                 로그인
               </Link>
@@ -188,8 +209,67 @@ export default function Navbar() {
               </Link>
             </div>
           )}
+
+          {/* 좁은 화면 메뉴 버튼 */}
+          <button ref={menuButtonRef} type="button" onClick={() => setMenuOpen(o => !o)}
+            aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={menuOpen} aria-controls="mobile-nav-menu"
+            className="md:hidden w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-low"
+            style={{ color: 'var(--color-on-surface)' }}>
+            <span className="material-symbols-outlined text-2xl" aria-hidden="true">{menuOpen ? 'close' : 'menu'}</span>
+          </button>
         </div>
       </div>
+
+      {/* 좁은 화면 메뉴 — 넓은 화면에서 숨는 링크·검색·로그인/로그아웃을 모두 담음 */}
+      {menuOpen && (
+        <div id="mobile-nav-menu" className="md:hidden border-t px-4 py-4 overflow-y-auto"
+          style={{ background: 'var(--color-surface)', borderColor: 'var(--color-surface-container)', maxHeight: 'calc(100dvh - 5rem)' }}>
+          <form role="search" onSubmit={submitSearch} className="relative mb-3">
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={100}
+              aria-label="작품 검색" placeholder="작품 검색..."
+              className="w-full rounded-full py-3 pl-11 pr-5 text-base outline-none"
+              style={{ background: 'var(--color-surface-container)', color: 'var(--color-on-surface)' }} />
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-xl" aria-hidden="true"
+              style={{ color: 'var(--color-on-surface-variant)' }}>search</span>
+          </form>
+          {[...GALLERY_LINKS, ...NAV_LINKS].map(link => {
+            const active = location.pathname.startsWith(link.to)
+            const locked = link.to === '/editor' && gateBlocked
+            const row = 'w-full flex items-center gap-3 px-3 h-12 rounded-lg text-base font-semibold text-left'
+            return locked ? (
+              <button key={link.to} type="button" aria-disabled="true" onClick={() => toast.error(gateMessage)}
+                className={`${row} cursor-not-allowed`} style={{ color: 'var(--color-outline-strong)' }}>
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">lock</span>
+                {link.label}
+              </button>
+            ) : (
+              <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} aria-current={active ? 'page' : undefined}
+                className={`${row} hover:bg-surface-container-low`}
+                style={{ color: active ? 'var(--color-primary)' : 'var(--color-on-surface)' }}>
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">{link.icon}</span>
+                {link.label}
+              </Link>
+            )
+          })}
+          <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--color-surface-container)' }}>
+            {isLoggedIn ? (
+              <button type="button" onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-3 h-12 rounded-lg text-base font-semibold hover:bg-surface-container-low"
+                style={{ color: 'var(--color-on-surface-variant)' }}>
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">logout</span>
+                로그아웃
+              </button>
+            ) : (
+              <Link to="/login" onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center gap-3 px-3 h-12 rounded-lg text-base font-semibold hover:bg-surface-container-low"
+                style={{ color: 'var(--color-on-surface-variant)' }}>
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">login</span>
+                로그인
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </nav>
   )
 }

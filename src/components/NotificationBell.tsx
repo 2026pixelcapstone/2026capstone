@@ -95,8 +95,8 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 rounded-xl border overflow-hidden shadow-2xl z-50"
-          style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)', width: 360 }}>
+        <div className="fixed left-2 right-2 top-[76px] md:absolute md:left-auto md:right-0 md:top-auto md:mt-2 md:w-[360px] rounded-xl border overflow-hidden shadow-2xl z-50"
+          style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
 
           {/* 헤더 */}
           <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--color-surface-container)' }}>

@@ -1,11 +1,12 @@
 /**
  * 자동 저장·복구(PR-E) — 저장 안 한 탭을 3초 쉬면 IndexedDB에 넣고, 에디터를 열 때 지난 세션에 남은 게 있으면 안내 띠로 알림.
  * 사용자가 [복구]·[지우기]를 고르기 전에는 지우지 않음(확인 창은 실수로 닫혀 작업이 지워질 수 있어서 안 씀).
+ * 불러오기만 하고 고치지 않은 그림은 넣지 않음(원본을 다시 열면 되는데 안내가 계속 쌓임).
  * 복구한 탭은 '저장 안 함' 탭으로 뒤에 붙음(되돌리기 기록은 없음). 서버 저장은 하지 않음.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorTab } from './useEditorTabs';
-import { deleteSessions, readOtherSessions, writeAutosave, type AutosaveSession, type AutosaveTab } from '../../../lib/editorAutosave';
+import { deleteSessions, isUntouchedImport, readOtherSessions, writeAutosave, type AutosaveSession, type AutosaveTab } from '../../../lib/editorAutosave';
 import { toast } from '../../../store/toastStore';
 
 const DEBOUNCE_MS = 3000;
@@ -64,7 +65,7 @@ export function useEditorAutosave({ userId, changeKey, snapshotAll, appendTabs }
     useEffect(() => {
         if (!userId) return;
         const t = setTimeout(() => {
-            const tabs: AutosaveTab[] = snapRef.current().filter(x => x.unsaved).map(x => ({
+            const tabs: AutosaveTab[] = snapRef.current().filter(x => x.unsaved && !isUntouchedImport(x.history.present)).map(x => ({
                 projectId: x.meta.projectId,
                 title: x.meta.title,
                 isPublic: x.meta.isPublic,
