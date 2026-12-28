@@ -741,8 +741,8 @@ export default function CommissionPage() {
             <div />
           )}
 
-          <div className="ml-auto flex items-center gap-3">
-            <form onSubmit={handleSearch}>
+          <div className="w-full md:w-auto md:ml-auto flex flex-wrap md:flex-nowrap items-center gap-3">
+            <form onSubmit={handleSearch} className="flex-1 min-w-0 md:flex-none">
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-base"
                   style={{ color: 'var(--color-on-surface-variant)' }}>search</span>
@@ -751,8 +751,8 @@ export default function CommissionPage() {
                   value={searchInput}
                   onChange={e => setSearchInput(e.target.value)}
                   placeholder={tab === 'artists' ? '작가 검색...' : '의뢰 검색...'}
-                  className="pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)', width: 200 }}
+                  className="w-full md:w-[200px] pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
+                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)' }}
                 />
                 {(searchInput || searchKeyword) && (
                   <button type="button" onClick={clearSearch}
@@ -781,7 +781,7 @@ export default function CommissionPage() {
         {/* 작가 찾기 탭 */}
         {tab === 'artists' && (
           artistLoading && artists.length === 0 ? (
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="rounded-2xl border animate-pulse overflow-hidden"
                   style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
@@ -836,7 +836,7 @@ export default function CommissionPage() {
                   <p className="text-sm text-center">차단한 사용자만 있어 이 페이지에 표시할 서비스가 없습니다.{artistHasMore ? ' 아래 "더 보기"로 다음 페이지를 확인하세요.' : ''}</p>
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredArtists.map(service => (
                   <ArtistCard key={service.serviceId} service={service}
                     portfolio={portfolioMap[service.artistId] ?? []}
@@ -864,7 +864,7 @@ export default function CommissionPage() {
         {tab === 'requests' && (
           <>
             {reqLoading && requests.length === 0 ? (
-              <div className="grid grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="rounded-2xl border animate-pulse"
                     style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)', height: 180 }} />
@@ -907,7 +907,7 @@ export default function CommissionPage() {
                     <p className="text-sm text-center">차단한 사용자만 있어 이 페이지에 표시할 의뢰가 없습니다.{reqHasMore ? ' 아래 "더 보기"로 다음 페이지를 확인하세요.' : ''}</p>
                   </div>
                 )}
-                <div className="grid grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredRequests.map(req => {
                     const isOpen = req.status === 'OPEN'
                     const dDay = req.deadline
