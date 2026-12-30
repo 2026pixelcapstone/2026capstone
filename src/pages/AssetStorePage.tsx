@@ -195,16 +195,16 @@ export default function AssetStorePage() {
           )}
 
           {/* 오른쪽: 업로드 버튼 + 검색창 + 정렬 */}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="w-full md:w-auto md:ml-auto flex flex-wrap md:flex-nowrap items-center gap-3">
             <button
               onClick={gate(() => accessToken ? navigate('/assets/create') : navigate('/login'))}
               {...gateProps}
-              className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${gateBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`w-full md:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${gateBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}
               style={{ background: 'var(--color-primary)', color: '#fff' }}>
               {gateBlocked && <span className="material-symbols-outlined text-base">lock</span>}
               + 에셋 업로드
             </button>
-            <form onSubmit={handleSearch}>
+            <form onSubmit={handleSearch} className="flex-1 min-w-0 md:flex-none">
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-base"
                   style={{ color: 'var(--color-on-surface-variant)' }}>search</span>
@@ -213,8 +213,8 @@ export default function AssetStorePage() {
                   value={inputValue}
                   onChange={e => setInputValue(e.target.value)}
                   placeholder="에셋 검색..."
-                  className="pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)', width: 200 }}
+                  className="w-full md:w-[200px] pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
+                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)' }}
                 />
                 {(inputValue || keyword) && (
                   <button type="button" onClick={clearSearch}
@@ -243,7 +243,7 @@ export default function AssetStorePage() {
 
         {/* 그리드 */}
         {loading && assets.length === 0 ? (
-          <div className="grid grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="animate-pulse rounded-2xl overflow-hidden" style={{ background: 'var(--color-surface-container)' }}>
                 <div className="aspect-square" style={{ background: 'var(--color-surface-container-highest)' }} />
@@ -256,7 +256,7 @@ export default function AssetStorePage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-4 gap-5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
               {visibleAssets.map(item => (
                 <div key={item.assetId} className="group relative">
                   <TagBlockMenu tags={item.tags} />

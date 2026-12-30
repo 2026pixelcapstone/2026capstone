@@ -165,18 +165,18 @@ export default function ExGalleryPage() {
           )}
 
           {/* 오른쪽: 검색창 + 정렬 + 작성 버튼 */}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="w-full md:w-auto md:ml-auto flex flex-wrap md:flex-nowrap items-center gap-3">
             {isLoggedIn && (
               <button
                 onClick={gate(() => setCreateModalOpen(true))}
                 {...gateProps}
-                className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-opacity ${gateBlocked ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90'}`}
+                className={`w-full md:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-opacity ${gateBlocked ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90'}`}
                 style={{ background: 'var(--color-primary)', color: '#fff' }}>
                 <span className="material-symbols-outlined text-base">{gateBlocked ? 'lock' : 'add'}</span>
                 게시글 등록
               </button>
             )}
-            <form onSubmit={handleSearch}>
+            <form onSubmit={handleSearch} className="flex-1 min-w-0 md:flex-none">
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-base"
                   style={{ color: 'var(--color-on-surface-variant)' }}>search</span>
@@ -185,8 +185,8 @@ export default function ExGalleryPage() {
                   value={inputValue}
                   onChange={e => setInputValue(e.target.value)}
                   placeholder="전용 갤러리 검색..."
-                  className="pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)', width: 220 }}
+                  className="w-full md:w-[220px] pl-10 pr-8 py-2.5 rounded-xl text-sm outline-none"
+                  style={{ background: 'var(--color-surface-container)', border: '1px solid var(--color-outline)', color: 'var(--color-on-surface)' }}
                 />
                 {(inputValue || keyword) && (
                   <button type="button" onClick={clearSearch}
@@ -215,7 +215,7 @@ export default function ExGalleryPage() {
         {!keyword && top3.length > 0 && (
           <section>
             <h2 className="text-2xl font-bold mb-8">🏆 인기 작품</h2>
-            <div className="grid grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               {top3.map((item, idx) => (
                 <Link key={item.postId} to={`/gallery/${item.postId}`}
                   className="relative rounded-xl flex flex-col gap-4 border p-4 transition-transform hover:-translate-y-1 cursor-pointer"
@@ -248,7 +248,7 @@ export default function ExGalleryPage() {
 
         {/* 그리드 */}
         {(loading || (isLoggedIn && !blocksLoaded)) && artworks.length === 0 ? (
-          <div className="grid grid-cols-3 gap-12">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-8 md:gap-12">
             {Array.from({ length: 9 }).map((_, i) => (
               <div key={i} className="animate-pulse">
                 <div className="aspect-[4/3] rounded-xl mb-4" style={{ background: 'var(--color-surface-container)' }} />
@@ -259,7 +259,7 @@ export default function ExGalleryPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-12">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-8 md:gap-12">
               {filtered.map(item => (
                 <Link key={item.postId} to={`/gallery/${item.postId}`} className="group relative flex flex-col cursor-pointer">
                   <TagBlockMenu tags={item.tags} />

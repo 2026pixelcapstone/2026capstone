@@ -163,9 +163,9 @@ export default function AssetDetailPage() {
         </div>
 
         {/* 상단: 프리뷰 + 구매 패널 */}
-        <div className="flex gap-8 mb-12">
+        <div className="flex flex-col lg:flex-row gap-8 mb-12">
           {/* 프리뷰 */}
-          <div className="flex-1">
+          <div className="lg:flex-1 min-w-0">
             <div className="checkerboard rounded-2xl border mb-3 flex items-center justify-center overflow-hidden"
               style={{ height: 320, borderColor: 'var(--color-outline)' }}>
               {images[selectedThumb]
@@ -195,7 +195,7 @@ export default function AssetDetailPage() {
           </div>
 
           {/* 구매 패널 */}
-          <div className="w-80 shrink-0">
+          <div className="w-full lg:w-80 shrink-0">
             {discontinued && (
               <div role="status" className="rounded-xl border px-4 py-3 mb-3 text-sm flex gap-2"
                 style={{ background: 'color-mix(in srgb, var(--color-warning) 10%, transparent)', borderColor: 'color-mix(in srgb, var(--color-warning) 35%, transparent)', color: 'var(--color-on-surface)' }}>
@@ -340,8 +340,8 @@ export default function AssetDetailPage() {
         </div>
 
         {/* 하단: 설명 + 댓글 + 사이드바 */}
-        <div className="flex gap-8">
-          <div className="flex-1 space-y-10">
+        <div className="flex flex-col lg:flex-row gap-8">
+          <div className="lg:flex-1 min-w-0 space-y-10">
             {/* 설명 */}
             {asset.description && (
               <section>
@@ -478,7 +478,7 @@ export default function AssetDetailPage() {
           </div>
 
           {/* 사이드바 */}
-          <div className="w-80 shrink-0 space-y-4">
+          <div className="w-full lg:w-80 shrink-0 space-y-4">
             {/* 작가 정보 */}
             <div className="rounded-2xl border p-4" style={{ background: 'var(--color-surface)', borderColor: 'var(--color-outline)' }}>
               <p className="font-bold mb-3 text-sm">작가</p>
