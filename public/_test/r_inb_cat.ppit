@@ -1,0 +1,57 @@
+{
+  "format": "ppit",
+  "version": 1,
+  "canvas": {
+    "width": 40,
+    "height": 44,
+    "backgroundColor": "#00000000",
+    "fps": 4
+  },
+  "palette": {
+    "name": "중간동작_고양이꼬리_키2장",
+    "colors": [
+      "#262b44",
+      "#3a4466",
+      "#181425",
+      "#5a6988",
+      "#c0cbdc",
+      "#ffffff",
+      "#8b9bb4",
+      "#b55088"
+    ]
+  },
+  "frames": [
+    {
+      "id": "frame-0",
+      "layers": [
+        {
+          "id": "f0-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAACAElEQVR4nO2XPUjDQBTHX8RRMim1UyXYLi4OuoiISjdBcBDBtSA4uhWcC26OolBHEXRw69DiFzi1aIcK2mppp1rMVNwjL/TKNVyT+0gE4f5whOTucr+8l/e/BEBLS0tLS0tLS0tLQtOTSSeKsV6NyUzCBa35Na6Fd/ePuMeGBkhkBSxM+uxOU3qNcVCUGUvggQm5vp2BVkMeTgnwcMKC3E8TJuOW22aSlu/4/HIGNm6y0QNi2jAy0Bm+3vJEigWMc7/shhEpIIHJcY6z++/fQaMEf14kvHAqUgZ8Kp6O7HuvFVVvr17F8akUqWShvsgieFkoDJ2bPgCsvvvyhxMZIN58dXHWaFbv3HOb8Y4dJ9PMub1uG7CCcb4IpFDJ03bBik6v23ajRo4sQNG1pAAJJASkmIChZOCki2Rg1gBwe5X3HUs9ANOk8WPi4iRrhFYkNBz5YMDW+a4PGhYSuU6Dsj4s0C9Tc2knVB/Em5I2ygu3dja5jBrH1F9LRmQ+iHqofAKts/Nr4NFSes8JeojQt7py9S00uNAiKKOg1IYWQZuKAkbv5bkGYUo4gq5VVGHIqMv9tPrB0UbNm15lozYpyIWV4S2u8lgKhONJsdQ7SHyr1227/x1eIC809pmxhINAInDCgF5DNakIki2NZz4vnHCK/RxfRJEBqoLWBcD+jX4BV98BdwhdSRAAAAAASUVORK5CYII="
+        }
+      ]
+    },
+    {
+      "id": "frame-1",
+      "layers": [
+        {
+          "id": "f1-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAACD0lEQVR4nO2WPUgDMRTHc+IonSraSTlsFxcHXURESzdBcCiCa0FwdKs6F8TFUSzUUQQd3Dq0+AV1adEOFbTV0k61cFNxP3lHg3chvebjIgr5QwnX5OX9eMl7LwhpaWlpaWlpaWn9RU2Go7aKtaRGRIzAoTm3yuR4a+eQeW1ggFjmEMd4zuo0hX2MIkmFJqZgoELGkynUaojDSQEejJko89VE4Yjp/Kajpu/63FIKrV2n1QPCsUFkUMf7f4uIFA0YbD+thqEUEMNkGNdZ/fu32yiiX08SVjgZSQOWCqcD595qBdnt5bM4Mh7Dmcw1pyyCF/m85zvkA0Cbuyu/28oAYfOVhRmjWb11vi3KHTuOJqi2vW4bQQaDPQ8kV8q7ywUtOr1u24kaHmmAvL6EADEkGnLEGAwkAiedJPFkCt1c5nzX4IiKSviInW7Sl1+/xfeU9Yjh9XN+kjbkWx0BV3LVw/vKB9rfO6I+KoZBwn6x2YRdfykawoUaNsG/QcV6Y3Odu5MsJrZtsMFwgRRqHDG3smdXSASMhAsM0K1y9RXxgMFIA1P+WGDRYzFr+MEFEkHLdc8ges9PNeH7Fgigk4VV5Okk5f6x+sG5ywwrnHQnCbkg55e9Pbjy8PNAJWsglBEYlQFiB71u2+kmJBAJjecAiCd63EeMwbBCrgiytDOw54HjjiAJKCplgLKgdQ6wf6NvekkiepZ/3IoAAAAASUVORK5CYII="
+        }
+      ]
+    }
+  ]
+}

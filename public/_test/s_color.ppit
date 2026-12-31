@@ -1,0 +1,36 @@
+{
+  "format": "ppit",
+  "version": 1,
+  "canvas": {
+    "width": 55,
+    "height": 56,
+    "backgroundColor": "#00000000",
+    "fps": 6
+  },
+  "palette": {
+    "name": "색추천_시바견_흑백",
+    "colors": [
+      "#767676",
+      "#a1a1a1",
+      "#323232"
+    ]
+  },
+  "frames": [
+    {
+      "id": "frame-0",
+      "layers": [
+        {
+          "id": "f0-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAA4CAYAAABZjWCTAAACHElEQVR4nO1a263DIAx1rGzDXxdihP5liGzBUMzTKz6oaK55mUdM1SNVaqExPn6SEIAf1sQW/jiO4+W/n+f5MXf9T2xeEjD8ESrsSIRk/RgshI0aLCUh3XvYorR0T2KrAMkEcTWFa7BRg8aYl7W2StCs/HO6AQGt9b/1t9jFteRGE6SiSSmVJPgOy8fj8YpZRSqstR9OuOr/Jvd8PpsXk5armIpZKQRzMm0khZpbAUeZkTBBaO7hhPNer7xzBHsXGErekTDkB7kRBHPKlcBVRU7abLEJTq8bYf2cQY7gWt8avCGKL7wbuVswFfQ8Tw5X2fVTt2A5/Ms56cgR1EFuZluBJO/VYofFoYhcW56culRG9g5FSmg6Qv7jkGtVQ7ZfI3C9vYmNLUmOUz2xVIiU0KzxHsIXA2ERxIqHtTYamvtd4TNiUz6FXK6KiQzLU2BRUd9QUDjRgLUX9PLejNBFuAm9nraJIudIeWKlUZDzsorMs8hxQ5NT/lvCF+FmpAzVmpcIk5R1XovNUeO1xAzxOPJ2z8UIXkOYU4CwlzKtiuRkcuQi3BySKRnU8VQNQYROSOVIbf6UeFATJKPnc9J2G55g6nBRZ7y4zyA1YzdCQUy15BpQtz7aozDj/Dx3oD/Nc+HCUl4cQFgcJmHI5cmlgL2t1SskS+SYTGuoSlCO4pw2QK1TktM69gYRZ8ER6LkOgiDUvLQmZaPwAwzAH9aPGl66IirXAAAAAElFTkSuQmCC"
+        }
+      ]
+    }
+  ]
+}

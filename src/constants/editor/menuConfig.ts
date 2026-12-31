@@ -143,7 +143,7 @@ export const MENU_DEFS: MenuGroup[] = [
     id: MENU_GROUP_ID.DRAWING_GUIDE,
     label: { ko: 'AI 가이드', en: 'AI Guide' },
     items: [
-      // (12-02) 묶음대로: 색 · 명암 · 애니메이션 — 색의 태그·설명 방식은 AI 도우미 패널 안에서 고름(AI_TAG_COLOR·AI_CONCEPT 동작은 그대로 있음)
+      // (12-02) 묶음대로: 색 · 명암 · 애니메이션 — 색의 '글로 찾기'는 AI 도우미 패널 안에서 고름(AI_TAG_COLOR 동작은 그대로 있음)
       { id: MENU_ACTION.AI_PALETTE, label: { ko: '색 추천', en: 'Color Suggestion' }, icon: 'palette' },
       { separator: true },
       { id: MENU_ACTION.AI_SHADE, label: { ko: '명암 제안', en: 'Shading Suggestion' }, icon: 'contrast' },

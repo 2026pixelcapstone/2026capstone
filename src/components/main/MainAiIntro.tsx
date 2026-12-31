@@ -4,7 +4,7 @@ import type { useEmailGate } from '../../hooks/useEmailGate'
 
 /** (12-02) 메인 'AI 도우미' 소개 줄 — 기능 4개 카드, 누르면 에디터가 그 기능의 AI 패널을 연 채로 열림(?ai=) */
 const CARDS: { tool: AiTool; title: string; desc: string; src: string; alt: string }[] = [
-  { tool: 'palette', title: '색 추천', desc: '지금 그림이나 태그·설명으로 어울리는 팔레트를 받아요.',
+  { tool: 'palette', title: '색 추천', desc: '내 그림에 다른 색을 입힌 모습을 보고 골라요.',
     src: '/main-ai/ai_color.gif', alt: '흑백 방이 추천 팔레트 순서대로 칠해지는 그림' },
   { tool: 'shade', title: '명암 제안', desc: '빛 방향을 고르면 명암을 새 레이어로 얹어 줘요.',
     src: '/main-ai/ai_shade.gif', alt: '해가 옮겨 가며 투구의 명암이 바뀌는 그림' },

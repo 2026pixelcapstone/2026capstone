@@ -5,7 +5,7 @@ import { Layer, Rect, Stage } from "react-konva";
 import { OnionSkinCanvas } from "./OnionSkinCanvas";
 import Konva from "konva";
 import { resizedLayerCanvases } from "../../utils/resizedLayerCanvas";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { blendCss } from "../../utils/blendMode";
 import { ZOOM_LEVELS } from "../../constants/editor/editor";
 import { DragShape } from "../../hooks/editor/useCanvasDrawing";
@@ -45,6 +45,8 @@ interface OverlayProps{
     ratioGuide: boolean;
     symmetryX: boolean;
     symmetryY: boolean;
+    /** 색 입혀 보기 — 그림 대신 보여 줄 모습(캔버스 크기). 없으면 null */
+    recolorPreview: HTMLCanvasElement | null;
 }
 // 어니언 스킨: 앞(빨강)·뒤(초록) 프레임을 물들인 그림
 interface OnionProps{
@@ -68,6 +70,18 @@ interface SelectionOverlayProps{
     size: { w: number; h: number } | null;
     gridSnap: boolean;
     gridSize: number;
+}
+/** 색 입혀 보기 미리보기 — 캔버스와 같은 크기로 얹음(그리기 이벤트는 아래 Stage가 받음) */
+function RecolorPreview({ canvas }: { canvas: HTMLCanvasElement }) {
+    const ref = useRef<HTMLCanvasElement>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.width = canvas.width;
+        el.height = canvas.height;
+        el.getContext('2d')!.drawImage(canvas, 0, 0);
+    }, [canvas]);
+    return <canvas ref={ref} aria-hidden className="absolute inset-0 pointer-events-none" style={{ zIndex: 10, imageRendering: 'pixelated' }} />;
 }
 interface PreviewProps{
     open: boolean;
@@ -192,7 +206,9 @@ export function EditorCanvas({
                 )}
                 {/* 어니언 스킨: Stage 밖 DOM 캔버스(Stage를 그림으로 뽑을 때 섞이지 않게), Stage 아래에 깔림 */}
                 <OnionSkinCanvas prev={onionProps.prev} next={onionProps.next} width={canvasProps.width} height={canvasProps.height} />
-                <div style={{ position: 'relative', zIndex: 1 }}>
+                {overlayProps.recolorPreview && <RecolorPreview canvas={overlayProps.recolorPreview} />}
+                {/* 미리보기 동안 원래 그림은 안 보이게만 함(반투명 칸이 겹쳐 진해지지 않게) */}
+                <div style={{ position: 'relative', zIndex: 1, opacity: overlayProps.recolorPreview ? 0 : 1 }}>
                 <Stage
                     ref={stageRef}
                     width={canvasProps.width}

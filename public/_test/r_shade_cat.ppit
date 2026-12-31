@@ -1,0 +1,43 @@
+{
+  "format": "ppit",
+  "version": 1,
+  "canvas": {
+    "width": 40,
+    "height": 44,
+    "backgroundColor": "#00000000",
+    "fps": 6
+  },
+  "palette": {
+    "name": "명암제안_고양이_평면",
+    "colors": [
+      "#d77643",
+      "#3e2731",
+      "#c0cbdc",
+      "#262b44",
+      "#be4a2f",
+      "#ead4aa",
+      "#b55088",
+      "#ffffff",
+      "#181425",
+      "#f77622"
+    ]
+  },
+  "frames": [
+    {
+      "id": "frame-0",
+      "layers": [
+        {
+          "id": "f0-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAABnUlEQVR4nGNgGAWjYBSMglEwCkbBKBgFo4AMYKdu+J8WatEBEzmaQBbO9BciymJS1FLNgTAwk4DFMMdRAlgo0s0AcWT6RuyOpNRxFDnw3i1XBiW13UQ7pFwznOHQzfO0j2JKos2OjHRIdhqEhR6t1FMlk9ADUOxAjc49ZMnRzYGSompkydHNgfuT5EiSIzWjkORAkOGHbp5nTN/4Dm/xgw2A9ID0gjApjiTJgSDD8cmnb3wHzq34PECMOciAaIXoABYKMwmUiTDHkuIoZECWJuTCOp1AaCGrw+bI72VK/zm77jFSzYG4apKXoTNR+OKr0zHUYHPk9TLn/8+vvGFw2naRkWYF9Us0x+ESwwbwOW7Aa5LrZc4Ec/OAOfA6NGpp3h4kFxCK2uHbWDhEoCbBBZBzMDFpj6IQRHekOJYiBVkM3XHEpD2KCmo1bRdwCEj8ecuwZm0lWOztIsxiRTgO4kib8Flg+tbVPYz7vPTBeolJfyRnEpjDYOAFizCcjS3a18Rh0/+aaMeRHILoDiQXgEKSLlHMQCIgxWFDBgAAv768kr4DfwsAAAAASUVORK5CYII="
+        }
+      ]
+    }
+  ]
+}

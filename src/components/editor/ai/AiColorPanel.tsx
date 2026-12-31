@@ -1,21 +1,26 @@
 import { useRef, useState } from 'react'
-import type Konva from 'konva'
 import { aiApi, type RelatedPost } from '../../../api/aiApi'
 import { toast } from '../../../store/toastStore'
 import { getErrorMessage } from '../../../lib/errorUtils'
-import { extractUsedColors } from '../../../utils/colorExtract'
-import type { AiTool } from '../../../type/editor'
-import { AiCard, AiIntro, AiLabel, AiPrimary, AiResultHead, AiSeg, AiSecondary } from './AiUi'
+import type { AiTool, CanvasState } from '../../../type/editor'
+import { AiCard, AiIntro, AiLabel, AiPrimary, AiResultHead, AiSeg } from './AiUi'
+import AiRecolorPanel from './AiRecolorPanel'
 
-type ColorTool = Extract<AiTool, 'palette' | 'tagColor' | 'concept'>
+type ColorTool = Extract<AiTool, 'palette' | 'tagColor'>
 
 interface Props {
-  /** 지금 입력 방식(= aiTool: palette 지금 그림 · tagColor 태그 · concept 설명) */
+  /** 색 기능이 화면에 보이는지(다른 AI 기능을 보는 동안엔 숨겨져 있음) */
+  active: boolean
+  /** 지금 방식(= aiTool: palette 내 그림에 입히기 · tagColor 글로 찾기) */
   mode: ColorTool
   setMode: (t: ColorTool) => void
-  stageRef: React.RefObject<Konva.Stage | null>
-  /** 결과는 에디터에 둠 — '다시 칠하기'가 후보 팔레트로 씀 */
-  colors: Record<ColorTool, string[]>
+  state: CanvasState
+  activeFrameId: string | null
+  setPreview: (c: HTMLCanvasElement | null) => void
+  onApply: (fn: (c: HTMLCanvasElement) => HTMLCanvasElement) => Promise<boolean>
+  busy: boolean
+  /** 글로 찾은 색 — 에디터에 둠('팔레트로 다시 칠하기' 후보로도 씀) */
+  textColors: string[]
   setColors: (t: ColorTool, colors: string[]) => void
   selectPaletteColor: (c: string) => void
   addColorsToPalette: (colors: string[]) => void
@@ -23,161 +28,99 @@ interface Props {
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const okColors = (c: unknown): c is string[] => Array.isArray(c) && c.length > 0 && c.every((x) => typeof x === 'string' && HEX.test(x))
+/** 눌러서 고르는 느낌 — 치지 않아도 되게 */
+const QUICK = ['봄', '여름', '가을', '겨울', '노을', '밤', '바다', '숲', '사막', '우주', '네온', '파스텔']
+const split = (t: string) => t.split(',').map((x) => x.trim()).filter(Boolean)
 
 /**
- * (12-02) 색 추천 — 전엔 에디터에 세 기능(색 팔레트 추천·태그로 색 찾기·컨셉 도우미)이 따로 있던 것을 한 화면으로.
- * 처리(응답 검증·컨셉 세대 가드)는 EditorPage에 있던 것 그대로.
+ * (12-31) 색 추천 — '내 그림에 입히기'(AiRecolorPanel)와 '글로 찾기'.
+ * 글로 찾기 = 전의 태그·설명 두 방식을 합침(태그든 문장이든 한 칸에, 관련 작품은 있을 때만).
  */
-export default function AiColorPanel({ mode, setMode, stageRef, colors, setColors, selectPaletteColor, addColorsToPalette }: Props) {
-  const [prompt, setPrompt] = useState('')        // 지금 그림: 원하는 느낌(선택)
-  const [tagInput, setTagInput] = useState('')    // 태그: 쉼표 구분
-  const [concept, setConcept] = useState('')      // 설명: 만들고 싶은 컨셉
-  const [loading, setLoading] = useState<ColorTool | null>(null)
-  const [keywords, setKeywords] = useState<string[]>([])
+export default function AiColorPanel({ active, mode, setMode, state, activeFrameId, setPreview, onApply, busy, textColors, setColors, selectPaletteColor, addColorsToPalette }: Props) {
+  const [text, setText] = useState('')
+  const [loading, setLoading] = useState(false)
   const [related, setRelated] = useState<RelatedPost[]>([])
-  const conceptReqIdRef = useRef(0)               // 컨셉 세대 가드(오래된/실패 응답이 최신 결과를 덮지 않게)
+  const reqRef = useRef(0)               // 오래된 응답이 최신 결과를 덮지 않게
 
-  const byWork = async () => {
-    const stage = stageRef.current
-    if (!stage) return
-    setLoading('palette')
+  const byText = async () => {
+    const description = text.trim()
+    if (!description) { toast.error('느낌을 하나 고르거나 적어 주세요.'); return }
+    const id = ++reqRef.current
+    setLoading(true)
     try {
-      const pixelRatio = 1                         // 원본 픽셀 크기(줌 상태에서 커지지 않게)
-      const res = await aiApi.suggestPalette({
-        imageBase64: stage.toDataURL({ pixelRatio }),
-        currentColors: extractUsedColors(stage.toCanvas({ pixelRatio })),
-        description: prompt.trim() || undefined,
-      })
-      const c = res.data?.data?.colors
-      if (!okColors(c)) throw new Error('AI 색 추천 응답 형식이 올바르지 않습니다.')
-      setColors('palette', c)
-    } catch (e) {
-      toast.error(getErrorMessage(e, 'AI 색 추천에 실패했습니다.'))
-    } finally {
-      setLoading(null)
-    }
-  }
-
-  const byTags = async () => {
-    const tags = tagInput.split(',').map((t) => t.trim()).filter(Boolean)
-    if (tags.length === 0) {
-      toast.error('태그를 하나 이상 입력해 주세요.')
-      return
-    }
-    setLoading('tagColor')
-    try {
-      const res = await aiApi.suggestPaletteByTags({ tags })
-      const c = res.data?.data?.colors
-      if (!okColors(c)) throw new Error('AI 색 찾기 응답 형식이 올바르지 않습니다.')
-      setColors('tagColor', c)
-    } catch (e) {
-      toast.error(getErrorMessage(e, 'AI 색 찾기에 실패했습니다.'))
-    } finally {
-      setLoading(null)
-    }
-  }
-
-  const byConcept = async () => {
-    const description = concept.trim()
-    if (!description) {
-      toast.error('컨셉 설명을 입력해 주세요.')
-      return
-    }
-    const reqId = ++conceptReqIdRef.current
-    setColors('concept', []); setKeywords([]); setRelated([])   // 이전 결과와 섞이지 않게 먼저 비움
-    setLoading('concept')
-    try {
-      const res = await aiApi.suggestConcept({ description })
-      if (conceptReqIdRef.current !== reqId) return
-      const data = res.data?.data
-      if (!okColors(data?.colors)) throw new Error('AI 컨셉 추천 응답 형식이 올바르지 않습니다.')
-      setColors('concept', data.colors)
-      setKeywords(Array.isArray(data?.keywords) ? data.keywords.filter((k): k is string => typeof k === 'string') : [])
-      setRelated(Array.isArray(data?.relatedPosts)
-        ? data.relatedPosts
-          .filter((p): p is RelatedPost => !!p && typeof p.postId === 'number' && typeof p.title === 'string')
-          .map((p) => ({ ...p, thumbnailUrl: typeof p.thumbnailUrl === 'string' ? p.thumbnailUrl : null }))
+      const d = (await aiApi.suggestConcept({ description })).data?.data
+      if (reqRef.current !== id) return
+      if (!okColors(d?.colors)) throw new Error('색을 읽지 못했어요. 다시 눌러 주세요.')
+      setColors('tagColor', d.colors)
+      setRelated(Array.isArray(d.relatedPosts)
+        ? d.relatedPosts.filter((p): p is RelatedPost => !!p && typeof p.postId === 'number' && typeof p.title === 'string')
         : [])
     } catch (e) {
-      if (conceptReqIdRef.current !== reqId) return
-      toast.error(getErrorMessage(e, 'AI 컨셉 추천에 실패했습니다.'))
+      if (reqRef.current === id) toast.error(getErrorMessage(e, '색 찾기에 실패했어요. 잠시 후 다시 눌러 주세요.'))
     } finally {
-      if (conceptReqIdRef.current === reqId) setLoading(null)
+      if (reqRef.current === id) setLoading(false)
     }
   }
 
-  const run = mode === 'palette' ? byWork : mode === 'tagColor' ? byTags : byConcept
-  const shown = colors[mode]
-  const field = 'w-full text-xs p-2 rounded-lg border border-outline bg-surface text-on-surface'
+  const words = split(text)
+  const toggleWord = (w: string) => setText(words.includes(w) ? words.filter((x) => x !== w).join(', ') : [...words, w].join(', '))
 
   return (
     <div className="space-y-4">
-      <AiIntro title="색 추천" desc="지금 그림·태그·설명으로 어울리는 색을 받아요." />
-      <AiCard>
-        <AiLabel>무엇으로 찾을까요</AiLabel>
-        <AiSeg label="색을 찾는 방법" value={mode} onChange={setMode} disabled={!!loading}
-          options={[{ id: 'palette', label: '지금 그림' }, { id: 'tagColor', label: '태그' }, { id: 'concept', label: '설명' }]} />
-        {mode === 'palette' && (<>
-          <AiLabel htmlFor="ai-color-mood">원하는 느낌(선택)</AiLabel>
-          <textarea id="ai-color-mood" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} maxLength={500}
-            placeholder="예: 숲속 밤, 아늑한" className={`${field} resize-none`} />
-        </>)}
-        {mode === 'tagColor' && (<>
-          <AiLabel htmlFor="ai-color-tags">태그(쉼표로 구분)</AiLabel>
-          <input id="ai-color-tags" type="text" value={tagInput} onChange={(e) => setTagInput(e.target.value)} maxLength={200}
-            placeholder="예: 석양, 숲" className={field} />
-        </>)}
-        {mode === 'concept' && (<>
-          <AiLabel htmlFor="ai-color-concept">만들고 싶은 컨셉</AiLabel>
-          <textarea id="ai-color-concept" value={concept} onChange={(e) => setConcept(e.target.value)} rows={2} maxLength={500}
-            placeholder="예: 네온이 빛나는 사이버펑크 도시의 밤" className={`${field} resize-none`} />
-        </>)}
-      </AiCard>
-      <AiPrimary onClick={() => void run()} disabled={!!loading}>
-        {loading === mode ? '찾는 중…' : '색 추천 받기'}
-      </AiPrimary>
+      <AiIntro title="색 추천" desc={mode === 'palette' ? '지금 그림에 다른 색을 입힌 모습을 보여 줘요. 모양과 명암은 그대로예요.' : '느낌을 고르거나 적으면 어울리는 색을 찾아 줘요.'} />
+      <AiSeg label="색을 찾는 방법" value={mode} onChange={setMode}
+        options={[{ id: 'palette', label: '내 그림에 입히기' }, { id: 'tagColor', label: '글로 찾기' }]} />
 
-      {shown.length > 0 && (
-        <div className="space-y-2">
-          <AiResultHead>추천 색 · 누르면 전경색</AiResultHead>
-          <div className="grid grid-cols-4 gap-2">
-            {shown.map((c) => (
-              <button key={c} type="button" title={c} aria-label={`추천 색상 ${c}`} onClick={() => selectPaletteColor(c)}
-                className="h-12 rounded-lg border border-outline hover:scale-105 transition-transform" style={{ background: c }} />
-            ))}
+      {/* 결과가 남도록 숨기기만 */}
+      <div hidden={mode !== 'palette'}>
+        <AiRecolorPanel active={active && mode === 'palette'} state={state} activeFrameId={activeFrameId} setPreview={setPreview} onApply={onApply} busy={busy}
+          setColors={(c) => setColors('palette', c)} selectPaletteColor={selectPaletteColor} addColorsToPalette={addColorsToPalette} onUseText={() => setMode('tagColor')} />
+      </div>
+
+      <div hidden={mode !== 'tagColor'} className="space-y-4">
+        <AiCard>
+          <AiLabel>느낌 고르기(여러 개 가능)</AiLabel>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK.map((w) => {
+              const on = words.includes(w)
+              return (
+                <button key={w} type="button" aria-pressed={on} onClick={() => toggleWord(w)}
+                  className={`h-8 px-3 rounded-full border text-xs ${on ? 'border-primary bg-primary/20 text-on-surface font-bold' : 'border-outline text-on-surface-variant hover:bg-surface-container'}`}>{w}</button>
+              )
+            })}
           </div>
-          <AiPrimary onClick={() => addColorsToPalette(shown)}>{shown.length}색 팔레트에 추가</AiPrimary>
-        </div>
-      )}
-
-      {mode === 'concept' && shown.length > 0 && (
-        <div className="space-y-2">
-          {keywords.length > 0 && (<>
-            <AiResultHead>이 태그로 찾았어요</AiResultHead>
-            <div className="flex flex-wrap gap-1">
-              {keywords.map((k) => <span key={k} className="px-1.5 py-0.5 text-[11px] rounded bg-surface-container text-on-surface-variant">{k}</span>)}
+          <AiLabel htmlFor="ai-color-text">직접 적기</AiLabel>
+          <input id="ai-color-text" type="text" value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && !loading) void byText() }}
+            placeholder="태그나 문장 — 예: 네온이 빛나는 밤 골목" className="w-full text-xs p-2 rounded-lg border border-outline bg-surface text-on-surface" />
+        </AiCard>
+        <AiPrimary onClick={() => void byText()} disabled={loading}>{loading ? '찾는 중…' : '색 찾기'}</AiPrimary>
+        {textColors.length > 0 && (
+          <div className="space-y-2">
+            <AiResultHead>찾은 색 · 누르면 전경색</AiResultHead>
+            <div className="grid grid-cols-4 gap-2">
+              {textColors.map((c, i) => (
+                <button key={`${c}-${i}`} type="button" title={c} aria-label={`추천 색상 ${c}`} onClick={() => selectPaletteColor(c)}
+                  className="h-12 rounded-lg border border-outline hover:scale-105 transition-transform" style={{ background: c }} />
+              ))}
             </div>
-          </>)}
-          <AiResultHead>관련 작품</AiResultHead>
-          {related.length > 0 ? (
+            <AiPrimary onClick={() => addColorsToPalette(textColors)}>{textColors.length}색 팔레트에 추가</AiPrimary>
+          </div>
+        )}
+        {textColors.length > 0 && related.length > 0 && (
+          <div className="space-y-2">
+            <AiResultHead>이런 작품도 있어요</AiResultHead>
             <div className="grid grid-cols-3 gap-2">
               {related.map((p) => (
-                <a key={p.postId} href={`/gallery/${p.postId}`} target="_blank" rel="noopener noreferrer" title={p.title}
-                  aria-label={`관련 작품 열기: ${p.title}`}
+                <a key={p.postId} href={`/gallery/${p.postId}`} target="_blank" rel="noopener noreferrer" title={p.title} aria-label={`관련 작품 열기: ${p.title}`}
                   className="block aspect-square rounded-lg border border-outline overflow-hidden hover:opacity-80 transition-opacity bg-surface-container">
-                  {p.thumbnailUrl && <img src={p.thumbnailUrl} alt={p.title} loading="lazy" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />}
+                  {typeof p.thumbnailUrl === 'string' && <img src={p.thumbnailUrl} alt={p.title} loading="lazy" className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />}
                 </a>
               ))}
             </div>
-          ) : <p className="text-[11px] text-on-surface-variant">관련 작품을 찾지 못했어요.</p>}
-        </div>
-      )}
-
-      {shown.length === 0 && colors.palette.length + colors.tagColor.length + colors.concept.length > 0 && (
-        <AiSecondary onClick={() => setMode(colors.palette.length ? 'palette' : colors.tagColor.length ? 'tagColor' : 'concept')}>
-          다른 방법으로 받은 색 보기
-        </AiSecondary>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
