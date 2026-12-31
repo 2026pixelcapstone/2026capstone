@@ -122,8 +122,8 @@ export default function EditorPage() {
   const [paletteSaveOpen, setPaletteSaveOpen] = useState(false);
   // (12-02) AI 색 추천 결과 — 입력·처리는 ai/AiColorPanel, 결과는 여기(다시 칠하기 후보 팔레트로도 씀)
   const [aiColors, setAiColors] = useState<string[]>([]);      // 지금 그림으로
-  const [aiTagColors, setAiTagColors] = useState<string[]>([]); // 태그로
-  const [conceptColors, setConceptColors] = useState<string[]>([]); // 설명으로
+  const [aiTagColors, setAiTagColors] = useState<string[]>([]); // 글로 찾은 색(태그·설명)
+  const [recolorPreview, setRecolorPreview] = useState<HTMLCanvasElement | null>(null); // 색 입혀 보기 — 캔버스 위 미리보기
 
   // ── 프로젝트 관련  ──────────────
   const [openProjectModalOpen, setOpenProjectModalOpen] = useState(false)
@@ -435,9 +435,8 @@ export default function EditorPage() {
   // 다시 칠하기 후보: 지금 팔레트 + AI가 추천한 색들(있을 때만)
   const recolorPalettes = [
     { name: '지금 팔레트', colors: paletteColors },
-    { name: 'AI 색 추천', colors: aiColors },
-    { name: '태그로 찾은 색', colors: aiTagColors },
-    { name: '컨셉 도우미', colors: conceptColors },
+    { name: 'AI 색 입혀 보기', colors: aiColors },
+    { name: '글로 찾은 색', colors: aiTagColors },
   ].filter(pl => pl.colors.length >= 2);
 
   const shareGallery = useCallback((challenge: boolean) => {
@@ -594,7 +593,8 @@ export default function EditorPage() {
   useEffect(() => {
     const raw = searchParams.get('ai')
     if (!raw) return
-    if (Object.prototype.hasOwnProperty.call(AI_GROUP_OF, raw)) setAiTool(raw as AiTool)
+    const tool = raw === 'concept' ? 'tagColor' : raw   // 설명으로 찾기는 '글로 찾기'로 합침(12-31)
+    if (Object.prototype.hasOwnProperty.call(AI_GROUP_OF, tool)) setAiTool(tool as AiTool)
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
       next.delete('ai')
@@ -1323,6 +1323,7 @@ export default function EditorPage() {
                 ratioGuide,
                 symmetryX: toolOptions.symmetryX,
                 symmetryY: toolOptions.symmetryY,
+                recolorPreview,
               }}
               previewProps={{ open: previewOpen, onClose: () => { setPreviewOpen(false); setPreviewMode('normal'); }, peekLayerCanvas, mode: previewMode }}
               selectionProps={{ outline: sel.outline, lasso: sel.lassoPoints, size: sel.selectionSize, gridSnap, gridSize }}
@@ -1496,13 +1497,18 @@ export default function EditorPage() {
         {/* ── AI 도우미 패널(12-02 다시 짬: 색·명암·애니메이션 묶음, 공통 틀 ai/AiUi) ── */}
         <AiPanelShell aiTool={aiTool} setAiTool={setAiTool}>
           {/* 기능마다 숨기기만(결과·진행은 다른 기능을 봐도 유지) */}
-          <div hidden={aiTool !== 'palette' && aiTool !== 'tagColor' && aiTool !== 'concept'}>
+          <div hidden={aiTool !== 'palette' && aiTool !== 'tagColor'}>
             <AiColorPanel
-              mode={aiTool === 'tagColor' || aiTool === 'concept' ? aiTool : 'palette'}
+              active={aiTool === 'palette' || aiTool === 'tagColor'}
+              mode={aiTool === 'tagColor' ? 'tagColor' : 'palette'}
               setMode={setAiTool}
-              stageRef={stageRef}
-              colors={{ palette: aiColors, tagColor: aiTagColors, concept: conceptColors }}
-              setColors={(t, c) => (t === 'palette' ? setAiColors(c) : t === 'tagColor' ? setAiTagColors(c) : setConceptColors(c))}
+              state={state}
+              activeFrameId={activeFrameId}
+              setPreview={setRecolorPreview}
+              onApply={(fn) => applyLayerFilter('색 입혀 보기', 'all', fn)}
+              busy={imageBusy}
+              textColors={aiTagColors}
+              setColors={(t, c) => (t === 'palette' ? setAiColors(c) : setAiTagColors(c))}
               selectPaletteColor={selectPaletteColor}
               addColorsToPalette={addColorsToPalette}
             />

@@ -1,0 +1,61 @@
+{
+  "format": "ppit",
+  "version": 1,
+  "canvas": {
+    "width": 40,
+    "height": 44,
+    "backgroundColor": "#00000000",
+    "fps": 4
+  },
+  "palette": {
+    "name": "중간동작_새날갯짓_키2장",
+    "colors": [
+      "#733e39",
+      "#feae34",
+      "#d77643",
+      "#fee761",
+      "#262b44",
+      "#b86f50",
+      "#ffffff",
+      "#be4a2f",
+      "#ead4aa",
+      "#e4a672",
+      "#181425",
+      "#f77622"
+    ]
+  },
+  "frames": [
+    {
+      "id": "frame-0",
+      "layers": [
+        {
+          "id": "f0-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAABc0lEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwcgB18uc/1PTPEZKDfj/////EnsrMDvFgothzolvKPK9h45TZAdFmovtLP93r9TAreD4ZYbSCawUOZKJZo6DAlCogtQykAlYqOK445cJOpKBwfI/OSHJRCvHMQaepkpIkhfFIEfBMA4gKarGcPMEP4b49zIlkhxJcpDjC4Xugt9wNjbHPb/yBs522naRkWZpEOQQUO7shjoIxO45eAxFjUYgA8Prq6sZ3i6aiSJOrMMozsUwR97EElLIgNdAH87e+gWUWUgDZIUgyFHqFh+hjoQUzKDQQgfnZi8D0/LsDGQDsgpQUDqEFB0QIByXDqZ/XToBFWFguHLyHpwtz/4ZXMOQU8yQXcIjO5IXGo3IjkIGu8+/JLs2obiqS4E68uFPXqo7jiqNhWIChe+ANRbUtF1QHDZD/jVDxkNRnPxbV/eQZRfZxQw2MEP+NV7+KGAYAAAAoGGSzlcd1QgAAAAASUVORK5CYII="
+        }
+      ]
+    },
+    {
+      "id": "frame-1",
+      "layers": [
+        {
+          "id": "f1-l0",
+          "name": "Layer 1",
+          "layerOrder": 0,
+          "blendMode": "NORMAL",
+          "opacity": 1,
+          "isVisible": true,
+          "isLocked": false,
+          "color": null,
+          "pixelData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAABhUlEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIJRMArg4HqZ838GKgJGUhQX21n+7z10HEXP/////5fYW4HZKRZcDHNOfEPRg66e5g5EtrTYzvJ/90oN3BqOX2YoncBKkSNJ1ghzJAh043McCBy/zHDzBD84VMl1JAs5mroLfoNDBg6OX2bAB0BRz8CAmTyIAUwMZABQqIAsLQ2/gdNxjIGnMRyJHPo0dSAoymCZoRQ5JJGApKga2CPo4HuZ0n+ap0FQFBMCN7E47vmVN3C207aLjDRLg8REqUYgA8Prq6sZ3i6aiSJOrMMoimJCjkMGvAb6cPbWL6DMQhogKwRB0adu8RHOFlZbjVXdudnLwLQ8Ozm2kOlASFFh+T+FATON/bp0As6+cvIeihy5ZSHZJTwos6SAyzdENKI7CgZ2n39JdkFNUT1ZjOTIhz95qe44ih0IAoQKX0obC1QD+7z0/+Pjj4KBAozkalTTdiEpCm9d3UOWXVSpSUBghvxrMMbFHwUMAwQApcaT/WenTNQAAAAASUVORK5CYII="
+        }
+      ]
+    }
+  ]
+}

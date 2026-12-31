@@ -5,6 +5,19 @@ export interface PaletteSuggestResult {
   colors: string[]
 }
 
+/** 색 입혀 보기 — 부위. colors는 보낸 색 목록의 자리(0부터), 한 색은 한 부위에만 */
+export interface RecolorPart {
+  label: string
+  kind: string
+  colors: number[]
+}
+
+/** 색 입혀 보기 — 버전 하나. bases는 parts와 같은 순서의 새 기본색(null = 그대로) */
+export interface RecolorVariant {
+  name: string
+  bases: (string | null)[]
+}
+
 /** 컨셉 도우미 관련 작품 — 카드는 썸네일만 표시(제목은 접근성 alt 용도). */
 export interface RelatedPost {
   postId: number
@@ -79,6 +92,12 @@ export const aiApi = {
    */
   suggestPalette: (body: { imageBase64: string; currentColors: string[]; description?: string }) =>
     api.post<{ success: boolean; data: PaletteSuggestResult }>('/api/ai/palette-suggest', body, { timeout: AI_TIMEOUT_MS }),
+
+  /**
+   * 색 입혀 보기 — 그림(PNG)과 쓴 색(많이 쓴 순, 64개까지)으로 부위와 부위별 새 기본색 묶음을 받음. 그늘 계산은 lib/recolor.ts
+   */
+  recolor: (body: { imageBase64: string; colors: { hex: string; percent: number }[]; mood?: string }) =>
+    api.post<{ success: boolean; data: { parts: RecolorPart[]; variants: RecolorVariant[] } }>('/api/ai/recolor', body, { timeout: AI_TIMEOUT_MS }),
 
   /**
    * 태그로 색 찾기 — 태그/키워드(이미지 없음)로 어울리는 색 팔레트 제안.

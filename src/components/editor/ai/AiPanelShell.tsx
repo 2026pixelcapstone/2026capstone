@@ -4,7 +4,7 @@ import type { AiTool } from '../../../type/editor'
 /** (12-02) AI 도우미 묶음 — 색 · 명암 · 애니메이션. 상태는 기능 하나(aiTool)로, 묶음은 거기서 정함 */
 export type AiGroup = 'color' | 'shade' | 'anim'
 export const AI_GROUP_OF: Record<AiTool, AiGroup> = {
-  palette: 'color', tagColor: 'color', concept: 'color',
+  palette: 'color', tagColor: 'color',
   shade: 'shade',
   inbetween: 'anim', animCheck: 'anim', animTiming: 'anim',
 }

@@ -91,7 +91,6 @@ const AI_TOOL_OF: Partial<Record<MenuActionId, AiTool>> = {
     [MENU_ACTION.AI_SHADE]: 'shade',
     [MENU_ACTION.AI_PALETTE]: 'palette',
     [MENU_ACTION.AI_TAG_COLOR]: 'tagColor',
-    [MENU_ACTION.AI_CONCEPT]: 'concept',
     [MENU_ACTION.AI_INBETWEEN]: 'inbetween',
     [MENU_ACTION.AI_ANIM_CHECK]: 'animCheck',
     [MENU_ACTION.AI_ANIM_TIMING]: 'animTiming',
@@ -343,7 +342,6 @@ export default function MenuBar({
             case MENU_ACTION.AI_SHADE:
             case MENU_ACTION.AI_PALETTE:
             case MENU_ACTION.AI_TAG_COLOR:
-            case MENU_ACTION.AI_CONCEPT:
             case MENU_ACTION.AI_INBETWEEN:
             case MENU_ACTION.AI_ANIM_CHECK:
             case MENU_ACTION.AI_ANIM_TIMING: {
